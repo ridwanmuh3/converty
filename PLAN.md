@@ -434,7 +434,7 @@ Total ≈ 9 focused days. Phase 0 is a hard gate: if pdf.js cannot render in a w
 | Risk | Impact | Mitigation |
 |---|---|---|
 | AAC decode missing (Firefox/Linux) | MP4→MP3 unusable there | `AudioDecoder.isConfigSupported` check before queueing; explicit copy; no 30 MB WASM fallback by default |
-| jsPDF cannot run in a worker | Document tools stay janky | Keep them main-thread with yields; new PDF routes use `pdf-lib`; revisit only with a measured port plan |
+| jsPDF cannot run in a worker | Document tools stay janky | **Superseded by §13.5 D2:** `excel-to-pdf` already runs jsPDF + autoTable inside the `document` worker with zero e2e fallbacks, so the assumption was wrong. Word→PDF splits parse (main thread, `DOMParser`) from render (worker). |
 | `pdf-lib` + `mp4box` bundle weight | Slower first conversion | Lazy import per tool; per-route JS budget; no new lib on document pages |
 | Worker cancellation semantics | Half-written output | Terminate, discard the message, mark the job cancelled exactly as today |
 | Memory blow-up on 50-page PDF→JPG | Mobile OOM | One page at a time, 16.7 MP cap, ZIP appended in-worker |
@@ -446,5 +446,145 @@ Total ≈ 9 focused days. Phase 0 is a hard gate: if pdf.js cannot render in a w
 1. **Unsupported video browsers:** refuse with a precise explanation (default) vs. an opt-in ~30 MB ffmpeg.wasm download. Recommendation: refuse; revisit only if real demand appears.
 2. **HEIC worker path:** Safari-native worker + heic2any main-thread fallback (default) vs. adopting LGPL `libheif-js`. Recommendation: fallback.
 3. **MP3 Converter input scope:** mp3/wav/m4a/aac with a capability gate (default) vs. mp3/wav only. Recommendation: gated m4a/aac.
-4. **DOCX/XLSX→PDF:** keep jsPDF main-thread (default) vs. port the renderer to `pdf-lib` for worker parity. Recommendation: defer until Phase 0 measures the actual long-task cost.
+4. **DOCX/XLSX→PDF:** **Resolved by §13.5 D2.** Keep `pdf-lib`/`jsPDF` on the main thread was the previous default; measurement showed `excel-to-pdf` already renders jsPDF inside the `document` worker, so Word→PDF now splits parse (main thread) from render (worker) instead of porting the renderer.
 5. **Image→PDF ordering:** list order only (default) vs. drag-to-reorder. Recommendation: list order in v1.
+
+---
+
+## 13. Round 4 plan — depth, chaining and PDF editing (2026-12-05)
+
+Status: approved, awaiting implementation. This is the first of three planned releases; OCR and office widening are documented here as deferred work with measured costs, not built.
+
+### 13.1 Goal and locked decisions
+
+Move Converty from a 15-tool converter catalogue to a toolbox used weekly: fix six real correctness defects in features that already claim to work, make a finished result feed the next tool, and add page-level PDF editing. No new format families this round.
+
+| Decision | Choice |
+|---|---|
+| Purpose | Daily-driver utility (still the portfolio piece) |
+| Client-only | Absolute **forever**. Tools may lazy-download a large local asset with its size shown first |
+| This iteration | Correctness → chaining → PDF edit → UX/perf. OCR and office widening are next releases |
+| Depth bar | Fix the defects first, then the Latin+Greek+Cyrillic font subset |
+| PDF organize | Own editor page; Merge PDF and Split PDF keep their routes and tests |
+| PDF annotate | Three thin routes over one pipeline; all pages **plus** a page range |
+| Chaining | Per-row ghost button → inline chooser → existing handoff. Combined single-file results chain too; ZIPs never |
+| Word→PDF | Parse on main thread (`DOMParser`), render in a worker, existing fallback kept |
+| Perf gate | Every tool covered + `peak_memory_mb` enforced |
+| Fonts | Latin+Greek+Cyrillic subset only (~250–400 KB), lazy-loaded, CJK still refused with honest copy |
+
+Reversible decisions taken without asking:
+
+- The chain chooser shows valid next **outputs** (via `outputChoicesFor`) and the button is hidden when the set is empty — a produced `zip` has no valid target.
+- The `DocModel` crosses to the worker by **structured clone**, not transfer: its image blocks are base64 strings, so there are no `ArrayBuffer`s to transfer. This avoids a wire-format change.
+
+### 13.2 Part A — correctness (six defects)
+
+**A1. Word tables duplicate merged cells — `vMerge` inverted.** `docx/parse.ts:683-687` sets `skip` only for `val === 'continue'`, and `:712-727` requires *no* `val` attribute to measure the span. Per ECMA-376 a bare `<w:vMerge/>` means *continue* and `val="restart"` starts the merge — so continuation cells render again (duplicated text) and spans are measured from the wrong row. Also `:712-727` compares `tc` by index, so any table mixing `gridSpan` with `vMerge` gets wrong spans. Fix both; resolve each row to grid-column positions before the span scan. Fixture: a table with one horizontal merged header and one vertical merge, asserted at the OOXML level.
+
+**A2. Two-column PDFs become one paragraph or a fake table.** `pdf-to-docx.ts:19-25` groups lines purely by `y`, `:34-36` splits them into cells by x-gap, and `:77-93` turns repeated aligned "cells" into a table at ≥ 3 rows — so a two-column page is emitted as interleaved text or a table that never existed. Fix: detect column gutters first, cluster x-start positions into bands, read column by column. Cheap wins in the same pass: capture `item.fontName` (`pdf-text.ts:3-10`, `:78-80`) so bold/italic survive into `TextRun`; drop the dead `Math.min(..., 72)` margin cap (`pdf-to-docx.ts:110-115`); scale `Table` cell widths from measured `cell.x` spans (`:84-89`); call `assertLatin` for parity with the other pipelines. Fixture: a two-column PDF must produce zero tables with left-column text before right.
+
+**A3. HEIC ignores the resize option.** `heic.ts:43-49` resizes in a single `drawImage` and `:28-32` never reads `ctx.options.maxWidth`, so `image-converter` on a `.heic` ignores the 3840/1920/1280 choice entirely (`pipelines/index.ts:26-28` routes `.heic` here). It also lacks the `blob.type !== mime` guard `image.ts:74-81` has. Fix: honour `maxWidth`, reuse the two-step high-quality resample from `image.ts:119-129`, use a JPEG intermediate when the target is JPEG (`heic.ts:16` always goes through PNG), and add the output-MIME guard.
+
+**A4. Audio cannot be improved.** Bitrate is hardcoded 128 kbps in three places (`audio.ts:133`, `video-to-audio.ts:111`, `entries/audio.worker.ts:55` via `OUTPUT.mp3BitrateKbps`) and **is not in the worker protocol** (`mp3-encode.ts:82-85` sends `{type, id, sampleRate, channels}`). Fix: add `bitrateKbps` to the message and expose a 64/96/128/192/320 select on `audio-converter` and `mp3-converter`; clamp `sampleRate` to lamejs's 44.1/48 kHz set. Channels above stereo are **rejected** (`audio.ts:169-171`) and 5.1 video **silently drops the centre channel** (`video-to-audio.ts:106`, `:117-122` cherry-picks planes 0 and 1). Fix: sum into stereo (`L' = L + C·0.707 + Ls·0.5`, `R' = R + C·0.707 + Rs·0.5`, clamped) on both paths. `peaks()` (`audio.ts:71-88`) reads channel 0 only, so a silent-right file previews as good — peak across both. Trim is out of scope: it changes the tool contract.
+
+**A5. DOCX→PDF silently drops content.** Images and nested tables inside table cells (`render.ts:559` — `cellText()` does `if (block.kind !== 'p') continue;`), images and tables in headers/footers (`render.ts:299`, `:306`), hyperlink targets (`parse.ts:615-619` recurses into `w:hyperlink` but never keeps `r:id`), a spurious empty paragraph after every in-paragraph page break (`parse.ts:642` with `flush()` at `:549-555`), an over-tall image drawn past `bottomLimit` (`render.ts:508`), and a failed `addImage` that **deletes the image silently** (`:511-513`). Fix all six; a failed image must surface a notice, not vanish.
+
+**A6. Latin+Greek+Cyrillic Unicode font subset.** `assertLatin` (`pdf-text.ts:109-119`) hard-fails anything outside Latin-1 plus a dozen marks, called from `docx/parse.ts:590` and `xlsx-to-pdf.ts:50`, because jsPDF's core fonts are WinAnsi (`render.ts:18-23` collapses every family to helvetica/times/courier). Ship one subsetted font embedded through the existing `addFileToVFS` / `addFont` path (`render.ts:50-51`); replace the blanket rejection with a **coverage check against the embedded cmap**, so covered scripts convert and everything else still fails with honest copy. Lazy-load the font only when the document holds a character outside Latin-1 — the audit budgets the document page shape at ≤ 500 KB transferred (`test/audit.mjs:410-412`) and an eager 400 KB font breaches it. Add the font to the service-worker shell precache (`scripts/build-sw.mjs:39-49` only precaches `_app/immutable/assets/*.css` today) so DOCX→PDF still works offline. Move `assertLatin` out of `parseDocx` and apply it where the output format actually constrains it — this also unblocks the deferred DOCX→Markdown/HTML work.
+
+### 13.3 Part B — result chaining
+
+Existing plumbing does almost all of it: `openInTool()` (`route-files.ts:134-146`) already pairs `setPendingHandoff()` with `goto()`, and the tool page already consumes a handoff (`[tool]/+page.svelte:132-142`).
+
+1. **The only real obstacle:** a `Blob` has no `.name`, which breaks `validateForTool` (`validate.ts:62`), `detectKind` (`:15`), `queue.add` (`queue.svelte.ts:231`) and `toolAcceptsAll` (`route-files.ts:152-156`). Wrap it: `new File([job.result], job.resultName, { type: job.result.type })`. Use `job.resultName`, not `tool.outputExt` — `queue.svelte.ts:413` applies the pipeline's real `output.ext`.
+2. Add a ghost button in `FileRow.svelte`'s action cluster (`:206`) gated on `job.state === 'done' && job.result`, beside the existing Download gate at `:231-241`. New `onContinue` callback prop — `FileRow` uses callbacks, not events.
+3. On click: build the wrapper `File`, `detectKind()`, then `outputChoicesFor(kind, ext, TOOLS)` (`graph.ts:45-82`), then re-apply the `minFiles` filter from `route-files.ts:109-110`. Render no button when the result set is empty.
+4. Show the existing `OutputChooser.svelte` inline (the row already owns inline UI), then navigate via `openInTool(choice, [wrapperFile])`.
+5. Wire the same action into the combined-result card (`queue.combined`) — a merged PDF is exactly what you want to watermark or compress next. Not for ZIP results.
+6. `pendingHandoff` is single-slot by design: chaining is one result at a time. Guard against a stale handoff overwriting the current one.
+
+### 13.4 Part C — PDF editing
+
+**C1. Page editor — new static route `src/routes/pdf-editor/+page.svelte`.** Deliberately not a manifest tool: `TOOLS` drives the batch shell (`[tool]/+page.ts`) and an editor is a different page shape. A static route inherits `prerender = true` from `+layout.ts` and is prerendered by adapter-static with no `entries()` change.
+
+- Thumbnail grid rendered lazily: one page at a time, visible rows only, object URLs revoked when they leave the viewport. Generalise `pdfFirstPagePreview` (`preview.ts:20-36`) to any page index; render in the `pdf-image` worker.
+- Actions: reorder (drag + keyboard), rotate 90° left/right, delete, duplicate, restore. Order = output order.
+- Limits: reuse `LIMITS.maxPdfPages` (200). No editor-specific cap.
+- One PDF out, written with `pdf-lib` (already a dependency, worker-safe, precedent in `merge-pdf.ts` / `split-pdf.ts`).
+- Merge PDF and Split PDF stay untouched: the editor covers *one*-document page arrangement. Add it to the home catalogue and the nav switcher explicitly — it is not in `TOOLS`.
+
+**C2. Three annotate routes over one pipeline.** New `PipelineId` `'annotate-pdf'`, worker family `'pdf-annotate'` (or extend `pdf-edit`), implemented with `pdf-lib`.
+
+| Route | Options |
+|---|---|
+| `/watermark-pdf` | `text`, `opacity`, `rotation` (0/45/90), `position` (9 anchors), `fontSize`, `range` |
+| `/page-numbers-pdf` | `position` (6 edges), `format` (`1` / `1 / N` / `Page 1 of N`), `startAt`, `skipFirst` |
+| `/header-footer-pdf` | `left` / `center` / `right` text triples, `range` |
+
+`range` reuses the tested `parseRanges()` from `split-pdf.ts`. Standard fonts only, stated in each page's `limitations[]` (non-empty is enforced by `graph.ts:164`). Image watermark is deferred: same code path, addable later.
+
+### 13.5 Part D — app-shell UX and performance
+
+**D1. Tool switcher in the nav.** `Nav.svelte:19-22` links only to `/#tools`, `/#how`, `/#privacy`, `/#faq`, so on a tool page every nav click is a round trip to home; with 15 tools (soon 19) there is no way to switch tools. Add a grouped, type-to-filter switcher reusing `TOOLS` plus the editor entry. Combobox semantics, Escape to close, arrow navigation, 44 px targets, dark mode, and it must pass the existing per-page audit (`test/audit.mjs:202-245`). No command palette: no second interaction pattern.
+
+**D2. Word→PDF off the main thread.** `word-to-pdf.ts:20` sets `worker: null`, so `DOMParser` parsing *and* jsPDF layout run on the main thread — while `excel-to-pdf` already runs jsPDF + autoTable inside the `document` worker with zero fallbacks in e2e. `PLAN.md` §9's "jsPDF cannot be assumed to run in a worker" is contradicted by the shipped code.
+
+- Parse with `parseDocx()` on the main thread (it needs `DOMParser`).
+- Hand the `DocModel` to a bespoke render worker following the `mp3-encode.ts` precedent (not the byte-oriented `serve()` protocol): new `src/lib/workers/docx-render.ts` + `entries/docx-render.worker.ts`.
+- Keep the main-thread render as fallback and record it in `window.__workerFallbacks`, matching every other worker path.
+- Reuse the first-pass `jsPDF` for the final render instead of laying out twice for NUMPAGES (`docx-to-pdf.ts:38-50`).
+
+**D3. Performance gate.** Extend `test/perf.mjs` `PIPELINES` (`:16-25`) from 8 slugs to every tool, including the annotate routes and the editor; a row without a baseline only gets the long-task gate, so record one with `node test/perf.mjs --update`. Enforce `peak_memory_mb` with a ceiling — measured today but never gated, so an OOM-class regression is reported and ignored. Leave concurrency serial (`capabilities.ts`): the flat-memory guarantee is deliberate and is not traded for unmeasured throughput.
+
+### 13.6 Registration checklist per new route
+
+Routes derive from the manifest, but these do not:
+
+1. `src/lib/tools/defs/<slug>.ts` — `defineTool({...})` (`define.ts:40-100`, `graph.ts:143-230`).
+2. `src/lib/tools/types.ts:7-19` — one new `PipelineId`.
+3. `src/lib/tools/index.ts:1-18`, `:20-36` — import + `TOOLS` entry.
+4. `src/lib/pipelines/index.ts:17-55` — `switch` case with a lazy `import()`.
+5. `src/lib/workers/entries/<family>.worker.ts` — `serve({ '<slug>': fn })`, or a new `WorkerFamily` + `WORKER_FACTORIES` entry (`client.ts:11-28`).
+6. `test/audit.mjs` — structural slug list (`:202-215`) and `SEO_PATHS` (`:285-302`); the hard count gate at `:362-365` (`SEO_PATHS.length === 16`) and its message string must move to 20 (15 existing + 3 annotate + 1 editor + home).
+7. `test/perf.mjs` `PIPELINES` + `test/perf-baseline.json`.
+8. `test/e2e.mjs` — a conversion block per route. **Watch `:260-265`**: `data.xlsx` currently lands directly on `/excel-to-pdf`; any new tool accepting `xlsx` turns that into a chooser and times out `waitForSlug`.
+9. Copy that quotes counts: `README.md:3,19-21,41,43,48`, `converty.en.md:46,52`, `converty.id.md:46,52`, `static/manifest.json:4`, `src/routes/+page.svelte:130-162`, `UniversalDrop.svelte:130`.
+10. `scripts/build-sw.mjs` precaches any `build/<slug>/index.html` automatically; only the font asset needs an explicit addition.
+
+### 13.7 Verification
+
+```bash
+npm run check                    # svelte-check + TypeScript
+npm run build                    # static, all routes prerendered (strict adapter)
+npm run fixtures
+npm run test:e2e                 # update counts; new blocks for editor + 3 annotate routes
+npm run test:design              # SEO_PATHS + structural slug list updated
+npm run test:perf -- --update    # re-baseline once, then run without --update
+```
+
+Must stay green, because they encode the product's promises: `privacy: no non-GET requests` / `no request body anywhere` / `no third-party resources`; `pwa: cache stays under the 50 MB cap`; `perf/<name>: ≤ 500 KB transferred` and `≤ 350 KB script` on home and the heaviest document page (why the font is lazy); the `word→pdf` fidelity block (the font work must not regress page geometry, margin, heading size or the no-injected-page-numbers check); `console: no uncaught errors`.
+
+New assertions this round:
+
+| Check | Asserts |
+|---|---|
+| `docx: merged cells are not duplicated` | A1 — cell text appears once, spans correct |
+| `pdf→word: two-column text keeps columns` | A2 — zero tables, left column precedes right |
+| `heic: resize option is honoured` | A3 — output dimensions match `maxWidth` |
+| `audio: bitrate option changes the encoding` | A4 — frame-sync header at the requested rate; 5.1 source keeps centre-channel energy |
+| `word→pdf: table-cell image is present` | A5 — no silent drops |
+| `word→pdf: Cyrillic document converts` / `CJK still refused` | A6 — coverage check, not a blanket reject |
+| `chain: a finished PDF offers DOCX and JPG` | B — chooser shaped by `outputChoicesFor`; ZIP offers nothing |
+| `editor: rotate then delete produces the expected page count` | C1 |
+| `annotate: page range is respected` / `skip-first-page` | C2 |
+| `perf: word→pdf conversion ran in a worker` + `never fell back` | D2 — mirrors the excel→pdf pair |
+| `perf: peak memory under ceiling` | D3 |
+
+Manual passes: dark mode on all new pages; mobile sticky bar with the new chain button; a keyboard-only run through the nav switcher and the editor; DevTools → Network while annotating to confirm no request carries a file.
+
+### 13.8 Deferred — documented, not built
+
+Recorded with measured costs so the next round starts from facts.
+
+- **OCR.** Technically unblocked: CSP already permits WASM (`script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self' blob:`) and `assertHasText` (`pdf-text.ts:121-128`) already detects scans. Blockers: a 15–40 MB model lands in the *runtime* cache, counts against the 50 MB cap, and is evicted oldest-first — evicting other tools' worker chunks — and it is not precached; the only rasteriser is 72/144 dpi (`pdf-to-image.ts:36`) and OCR wants ~300. Own route, English-first, size disclosed before download.
+- **Office widening.** `DOCX→Markdown/HTML` is cheap: `DocModel` (`docx/model.ts`) has zero imports and is already renderer-agnostic (~120-line walk). `CSV↔XLSX` is ~50–70 lines each way and `csv` is already a first-class `FileKind`. `PPTX→PDF` is a new subsystem: a PresentationML parser plus an absolute-position renderer (the flow-based `Block` model cannot express `a:xfrm`), main-thread-bound via `DOMParser`. Roughly 95 donated lines against a new parser and a new renderer.
+- **Media extras.** Video→GIF/still, audio trim, AVIF/ICO/SVG, social presets. ffmpeg-class cores are ~30 MB and contradict §0's cost model.
