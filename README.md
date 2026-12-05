@@ -1,6 +1,6 @@
 # Converty
 
-Fifteen file converters that run entirely in the browser. No upload endpoint, no accounts, no ads. Installable, and the tools you open keep working offline.
+Eighteen file converters that run entirely in the browser. No upload endpoint, no accounts, no ads. Installable, and the tools you open keep working offline.
 
 | Tool | Route | Fidelity |
 |---|---|---|
@@ -13,6 +13,9 @@ Fifteen file converters that run entirely in the browser. No upload endpoint, no
 | Image → PDF (PNG/JPEG/WebP/GIF/BMP) | `/image-to-pdf` | High — one PDF or one per image |
 | Merge PDF | `/merge-pdf` | Pages copied, bookmarks dropped |
 | Split PDF | `/split-pdf` | Pages extracted, metadata copied |
+| Watermark PDF | `/watermark-pdf` | Text layer added, content untouched |
+| Page numbers | `/page-numbers-pdf` | Text layer added, content untouched |
+| Header and footer | `/header-footer-pdf` | Text layer added, content untouched |
 | Compress image | `/compress-image` | Re-encoded, dimensions optional |
 | PDF → JPG | `/pdf-to-jpg` | Rendered pages |
 | HEIC → JPG | `/heic-to-jpg` | Re-encoded JPEG |
@@ -45,7 +48,7 @@ npm run test:design # tokens, contrast, touch targets, overflow, dark mode + Lig
 
 `test:e2e` needs Chromium. Set `CHROME_PATH` if it is not at `/usr/bin/chromium-browser`.
 
-The design audit's Lighthouse-style section scans all 16 pages for SEO head hygiene (title and description length, canonical, Open Graph, indexability, viewport, lang, a single h1, favicon, image alt text) and runs Core Web Vitals on the two page shapes with 'good'-band thresholds: paint metrics under 2.5 s, CLS under 0.1, and budgets of 40 requests, 500 KB transferred and 350 KB of script per page.
+The design audit's Lighthouse-style section scans every prerendered page for SEO head hygiene (title and description length, canonical, Open Graph, indexability, viewport, lang, a single h1, favicon, image alt text) and runs Core Web Vitals on the two page shapes with 'good'-band thresholds: paint metrics under 2.5 s, CLS under 0.1, and budgets of 40 requests, 500 KB transferred and 350 KB of script per page.
 
 ## How the conversions actually work
 
@@ -59,6 +62,7 @@ The design audit's Lighthouse-style section scans all 16 pages for SEO head hygi
 | JPG/PNG/WebP → PDF | `pdf-lib` embeds the image; page is A4, Letter or matched to the image | EXIF orientation; one PDF per image |
 | PDF → JPG | pdf.js renders each page to an `OffscreenCanvas`, then JPEG (ZIP when more than one page) | Text becomes pixels; 50 pages maximum |
 | MP4/MOV → MP3 | mp4box demuxes the audio track, WebCodecs decodes it, lamejs encodes 128 kbps | Video stream, metadata, browsers without the audio codec |
+| Watermark / page numbers / header-footer | `pdf-lib` draws one extra text layer per target page; `split-pdf`'s range parser picks the pages | Standard fonts only (Latin); an existing stamp is never removed |
 
 **Why jsPDF instead of the browser print dialog.** The plan originally used `window.print()` for DOCX/XLSX → PDF. Print produces slightly nicer typography but is interactive: it cannot batch, cannot ZIP, and cannot report per-file progress. Since batching was a hard requirement, the pipeline re-lays-out the document with jsPDF and returns a real Blob. The trade-off is that jsPDF's built-in fonts are WinAnsi-only, so non-Latin text is **rejected with an explanation** instead of being silently corrupted.
 
@@ -82,7 +86,7 @@ Cloudflare Pages also works: build command `npm run build`, output directory `bu
 ## Known limitations
 
 - No OCR. Scanned PDFs are detected and rejected rather than producing empty output.
-- PDF output (DOCX/XLSX → PDF) is Latin-script only.
+- PDF output (DOCX/XLSX → PDF) is Latin-script only, and so are the watermark, page-number and header/footer stamps.
 - Audio is capped at 10 minutes and 200 MB decoded; video audio is capped at 30 minutes. MP3 output is re-encoded at 128 kbps, so MP3 → MP3 loses quality.
 - Video audio extraction needs WebCodecs decode support for the clip's codec; unsupported browsers are told, not silently given a broken file.
 - PDF → JPG rasterises text and stops at 50 pages.

@@ -197,7 +197,10 @@ export function validateManifestInvariants(tools: ToolDef[]): void {
 
 		// Options validation
 		for (const opt of tool.options) {
-			if (!opt.key || !opt.label || !opt.defaultValue) {
+			// An empty text slot is a real value ("this field is unused"), so it is the
+			// one default that may be blank. Everything else must carry a value.
+			const blankButAllowed = opt.type === 'text' && opt.defaultValue === '';
+			if (!opt.key || !opt.label || (!opt.defaultValue && !blankButAllowed)) {
 				throw new Error(`Tool ${tool.slug} has an invalid option missing key, label, or defaultValue.`);
 			}
 			if (opt.type === 'select') {

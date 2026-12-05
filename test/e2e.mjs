@@ -878,6 +878,211 @@ async function convertCombined(slug, files, countLabel, optionValues = {}) {
 	check('split: an invalid range explains the valid ones', true);
 }
 
+/* ---------- 5d. Annotate: watermark, page numbers, header/footer ---------- */
+/** Per-page text, so an assertion can name the page an annotation sits on. */
+const pageTexts = (pages) => pages.map((page) => page.items.map((item) => item.str).join(' '));
+
+/** Finds the laid-out run that holds a piece of annotation text. */
+const runOn = (pages, index, snippet) =>
+	pages[index].items.find((item) => item.str.includes(snippet));
+
+{
+	const file = await convert('watermark-pdf', join(FIXTURES, 'report.pdf'), '1 file', {
+		text: 'DRAFT COPY'
+	});
+	check('watermark: yields a PDF', (await signature(file, 5)) === '%PDF-', file);
+	const pages = await pdfDetail(file);
+	const text = pageTexts(pages);
+	check('watermark: keeps the page count', pages.length === 2, `${pages.length} pages`);
+	check(
+		'watermark: the stamp lands on every page',
+		text.every((page) => page.includes('DRAFT COPY')),
+		text.join(' || ')
+	);
+	check(
+		'watermark: the original text stays selectable underneath',
+		text[0].includes('Quarterly report') && text[1].includes('Method notes')
+	);
+	const stamp = runOn(pages, 0, 'DRAFT');
+	check(
+		'watermark: the default centre anchor lands mid-page',
+		Boolean(stamp) &&
+			stamp.x > pages[0].width * 0.15 &&
+			stamp.x < pages[0].width * 0.85 &&
+			stamp.y > pages[0].height * 0.3 &&
+			stamp.y < pages[0].height * 0.7,
+		stamp ? `${Math.round(stamp.x)},${Math.round(stamp.y)} of ${Math.round(pages[0].width)}×${Math.round(pages[0].height)}` : '(missing)'
+	);
+	const workers = await page.evaluate(() => window.__workerCount ?? 0);
+	check('perf: watermark conversion ran in a worker', workers > 0, `${workers} worker(s)`);
+	const fallbacks = await page.evaluate(() => window.__workerFallbacks ?? 0);
+	check('perf: watermark never fell back to the main thread', fallbacks === 0, `${fallbacks} fallback(s)`);
+}
+
+{
+	// A range touches only the named pages; the rest keep their original runs.
+	const file = await convert('watermark-pdf', join(FIXTURES, 'report.pdf'), '1 file', {
+		text: 'RANGE MARK',
+		range: '2',
+		rotation: '0',
+		position: 'top-left'
+	});
+	const pages = await pdfDetail(file);
+	const text = pageTexts(pages);
+	check('annotate: a range leaves the page count alone', pages.length === 2, `${pages.length} pages`);
+	check(
+		'annotate: a page outside the range is untouched',
+		!text[0].includes('RANGE MARK') && text[0].includes('Quarterly report'),
+		text[0].slice(0, 90)
+	);
+	check('annotate: the page inside the range is stamped', text[1].includes('RANGE MARK'), text[1].slice(0, 90));
+	const stamp = runOn(pages, 1, 'RANGE MARK');
+	check(
+		'annotate: the chosen anchor is honoured',
+		Boolean(stamp) && stamp.y > pages[1].height - 60 && stamp.x < pages[1].width * 0.3,
+		stamp ? `${Math.round(stamp.x)},${Math.round(stamp.y)}` : '(missing)'
+	);
+}
+
+{
+	// skipFirst is the default: the cover carries no number and the first
+	// numbered page is the one `startAt` names.
+	const skipped = await convert('page-numbers-pdf', join(FIXTURES, 'report.pdf'), '1 file', {
+		skipFirst: 'yes',
+		startAt: '1',
+		format: 'slash'
+	});
+	const skippedText = pageTexts(await pdfDetail(skipped));
+	check(
+		'page numbers: skipFirst leaves the cover unnumbered',
+		!/\d+ \/ \d+/.test(skippedText[0]),
+		skippedText[0].slice(0, 90)
+	);
+	check(
+		'page numbers: the first numbered page starts at startAt',
+		skippedText[1].includes('1 / 1'),
+		skippedText[1].slice(-40)
+	);
+
+	// startAt counts from the first page that is actually numbered, so skipping
+	// the cover must not leave the count starting at 4.
+	const started = await convert('page-numbers-pdf', join(FIXTURES, 'report.pdf'), '1 file', {
+		skipFirst: 'yes',
+		startAt: '3',
+		format: 'page'
+	});
+	const startedPages = await pdfDetail(started);
+	const startedText = pageTexts(startedPages);
+	check(
+		'page numbers: startAt sets the number of the first numbered page',
+		startedText[1].includes('Page 3 of 3'),
+		startedText[1].slice(-40)
+	);
+	check(
+		'page numbers: the skipped cover carries no number',
+		!/Page \d+ of \d+/.test(startedText[0]),
+		startedText[0].slice(-40)
+	);
+	const numberRun = startedPages[1].items.find((item) => /Page \d+ of \d+/.test(item.str));
+	check(
+		'page numbers: the default anchor sits at the bottom edge',
+		Boolean(numberRun) && numberRun.y < 60,
+		numberRun ? `${Math.round(numberRun.y)} of ${Math.round(startedPages[1].height)}` : '(missing)'
+	);
+
+	const numbered = await convert('page-numbers-pdf', join(FIXTURES, 'report.pdf'), '1 file', {
+		skipFirst: 'no',
+		startAt: '1',
+		format: 'slash',
+		position: 'top-right'
+	});
+	const numberedPages = await pdfDetail(numbered);
+	const numberedText = pageTexts(numberedPages);
+	check(
+		'page numbers: numbering every page yields "1 / 2" and "2 / 2"',
+		numberedText[0].includes('1 / 2') && numberedText[1].includes('2 / 2'),
+		`${numberedText[0].slice(-20)} | ${numberedText[1].slice(-20)}`
+	);
+	const topRun = numberedPages[1].items.find((item) => item.str.includes('2 / 2'));
+	check(
+		'page numbers: the chosen position moves the number to the top',
+		Boolean(topRun) && topRun.y > numberedPages[1].height - 60,
+		topRun ? `${Math.round(topRun.y)}` : '(missing)'
+	);
+}
+
+{
+	const file = await convert('header-footer-pdf', join(FIXTURES, 'report.pdf'), '1 file', {
+		left: 'Internal draft',
+		center: 'Running title',
+		right: '',
+		placement: 'header',
+		range: '2'
+	});
+	check('header/footer: yields a PDF', (await signature(file, 5)) === '%PDF-', file);
+	const pages = await pdfDetail(file);
+	const text = pageTexts(pages);
+	check('header/footer: keeps the page count', pages.length === 2, `${pages.length} pages`);
+	check(
+		'header/footer: the entered slots appear on the page in range',
+		text[1].includes('Internal draft') && text[1].includes('Running title'),
+		text[1].slice(0, 90)
+	);
+	check(
+		'header/footer: an empty slot draws nothing',
+		(text[1].match(/Internal draft/g) ?? []).length === 1,
+		text[1].slice(0, 90)
+	);
+	check(
+		'header/footer: a page outside the range is untouched',
+		!text[0].includes('Internal draft') && text[0].includes('Quarterly report'),
+		text[0].slice(0, 90)
+	);
+	const leftRun = runOn(pages, 1, 'Internal draft');
+	const centreRun = runOn(pages, 1, 'Running title');
+	check(
+		'header/footer: the left and centre slots stay apart',
+		Boolean(leftRun) && Boolean(centreRun) && centreRun.x > leftRun.x,
+		leftRun && centreRun ? `${Math.round(leftRun.x)} then ${Math.round(centreRun.x)}` : '(missing)'
+	);
+	check(
+		'header/footer: the header sits at the top edge',
+		Boolean(leftRun) && leftRun.y > pages[1].height - 60,
+		leftRun ? `${Math.round(leftRun.y)} of ${Math.round(pages[1].height)}` : '(missing)'
+	);
+
+	const footer = await convert('header-footer-pdf', join(FIXTURES, 'report.pdf'), '1 file', {
+		left: '',
+		center: 'Bottom note',
+		right: '',
+		placement: 'footer',
+		range: 'All pages'
+	});
+	const footerPages = await pdfDetail(footer);
+	const footerRun = runOn(footerPages, 0, 'Bottom note');
+	check(
+		'header/footer: placement moves the line to the bottom edge',
+		Boolean(footerRun) && footerRun.y < 60,
+		footerRun ? `${Math.round(footerRun.y)} of ${Math.round(footerPages[0].height)}` : '(missing)'
+	);
+	check(
+		'header/footer: a footer is on every page by default',
+		pageTexts(footerPages).every((page) => page.includes('Bottom note'))
+	);
+}
+
+{
+	// Standard fonts cannot encode Cyrillic, so the copy must say so instead of
+	// surfacing pdf-lib's "WinAnsi cannot encode" internals.
+	await page.goto(`${BASE}/watermark-pdf`, { waitUntil: 'networkidle' });
+	await page.fill('#option-text', 'Привет');
+	await addFiles(join(FIXTURES, 'report.pdf'));
+	await page.waitForSelector('button[data-convert]');
+	await page.locator('button[data-convert]').first().click();
+	await page.getByText(/standard PDF fonts cannot draw/).waitFor({ timeout: 20_000 });
+	check('watermark: unsupported characters are refused in plain words', true);
+}
+
 /* ---------- 5b. Compress image ---------- */
 {
 	const input = join(FIXTURES, 'noisy.jpg');

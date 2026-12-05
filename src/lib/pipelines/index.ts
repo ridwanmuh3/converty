@@ -50,6 +50,8 @@ export async function loadConverter(slug: string): Promise<Converter> {
 			return (await import('./merge-pdf')).convertInspectPdf;
 		case 'split-pdf':
 			return (await import('./split-pdf')).convertSplitPdf;
+		case 'annotate-pdf':
+			return (await import('./annotate-pdf')).convertAnnotatePdf;
 		default:
 			throw new Error(`Unknown pipeline for tool: ${slug}`);
 	}

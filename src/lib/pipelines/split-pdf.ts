@@ -2,7 +2,8 @@ import { baseName, uniqueName } from '#lib/core/format';
 import { LIMITS } from '#lib/core/limits';
 import type { Converter } from '#lib/core/types';
 
-async function openPdf(file: File) {
+/** Loads a PDF, turning pdf-lib's encryption/parse failures into user-facing copy. */
+export async function openPdf(file: File) {
 	const { PDFDocument } = await import('pdf-lib');
 	try {
 		const doc = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()));
@@ -20,7 +21,7 @@ async function openPdf(file: File) {
 	}
 }
 
-interface RangeSpec {
+export interface RangeSpec {
 	label: string;
 	pages: number[];
 }
