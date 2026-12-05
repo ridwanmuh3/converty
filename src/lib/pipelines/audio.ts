@@ -1,6 +1,8 @@
-import { LIMITS, OUTPUT } from '#lib/core/limits';
+import { LIMITS } from '#lib/core/limits';
 import type { Converter } from '#lib/core/types';
 import { encodeMp3InWorker } from '#lib/workers/mp3-encode';
+import { clampSampleRate, downmixPlanar, parseBitrateKbps, type StereoMix } from './audio-downmix';
+import { resampleStereo } from './audio-resample';
 
 /** A 25 MB MP3 can decode into hundreds of MB of PCM; cap both duration and memory. */
 const MAX_AUDIO_SECONDS = LIMITS.maxAudioSeconds;
@@ -66,20 +68,27 @@ function pcm(samples: Float32Array): Int16Array {
 
 /**
  * 32 peak amplitudes for the result preview. Sampling block maxima is O(n) and
- * runs on data that is already decoded, so it costs nothing extra.
+ * runs on data that is already decoded, so it costs nothing extra. Every channel
+ * is scanned: a file that is silent on the left is the case the preview exists
+ * to reveal.
  */
 function peaks(buffer: AudioBuffer, count = 32): number[] {
-	const channel = buffer.getChannelData(0);
-	const block = Math.max(1, Math.floor(channel.length / count));
+	const length = buffer.length;
+	const block = Math.max(1, Math.floor(length / count));
+	const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) =>
+		buffer.getChannelData(index)
+	);
 	const values: number[] = [];
 	let overall = 0;
 	for (let index = 0; index < count; index += 1) {
 		const start = index * block;
-		const end = Math.min(channel.length, start + block);
+		const end = Math.min(length, start + block);
 		let peak = 0;
-		for (let i = start; i < end; i += 1) {
-			const value = Math.abs(channel[i]);
-			if (value > peak) peak = value;
+		for (const channel of channels) {
+			for (let i = start; i < end; i += 1) {
+				const value = Math.abs(channel[i]);
+				if (value > peak) peak = value;
+			}
 		}
 		values.push(peak);
 		if (peak > overall) overall = peak;
@@ -87,9 +96,10 @@ function peaks(buffer: AudioBuffer, count = 32): number[] {
 	return values.map((value) => (overall > 0 ? Math.round((value / overall) * 100) / 100 : 0));
 }
 
-function wav(buffer: AudioBuffer): Blob {
-	const channels = Math.min(2, buffer.numberOfChannels);
-	const length = buffer.length;
+function wav(mix: StereoMix, sampleRate: number): Blob {
+	const channels = mix.right ? 2 : 1;
+	const samples = mix.right ? [mix.left, mix.right] : [mix.left];
+	const length = mix.left.length;
 	const bytes = new ArrayBuffer(44 + length * channels * 2);
 	const view = new DataView(bytes);
 	const write = (offset: number, text: string) => {
@@ -102,13 +112,12 @@ function wav(buffer: AudioBuffer): Blob {
 	view.setUint32(16, 16, true);
 	view.setUint16(20, 1, true);
 	view.setUint16(22, channels, true);
-	view.setUint32(24, buffer.sampleRate, true);
-	view.setUint32(28, buffer.sampleRate * channels * 2, true);
+	view.setUint32(24, sampleRate, true);
+	view.setUint32(28, sampleRate * channels * 2, true);
 	view.setUint16(32, channels * 2, true);
 	view.setUint16(34, 16, true);
 	write(36, 'data');
 	view.setUint32(40, length * channels * 2, true);
-	const samples = Array.from({ length: channels }, (_, i) => buffer.getChannelData(i));
 	let offset = 44;
 	for (let i = 0; i < length; i++) {
 		for (const channel of samples) {
@@ -125,21 +134,23 @@ function wav(buffer: AudioBuffer): Blob {
  * Kept small: the worker path is the one that always runs in practice.
  */
 async function encodeMp3Locally(
-	decoded: AudioBuffer,
+	mix: StereoMix,
+	sampleRate: number,
+	bitrateKbps: number,
 	onProgress: (fraction: number) => void
 ): Promise<Blob> {
 	const { Mp3Encoder } = await import('@breezystack/lamejs');
-	const channels = decoded.numberOfChannels;
-	const encoder = new Mp3Encoder(channels, decoded.sampleRate, OUTPUT.mp3BitrateKbps);
-	const left = decoded.getChannelData(0);
-	const right = channels === 2 ? decoded.getChannelData(1) : undefined;
+	const encoder = new Mp3Encoder(mix.right ? 2 : 1, sampleRate, bitrateKbps);
+	const left = mix.left;
+	const right = mix.right ?? undefined;
+	const length = left.length;
 	const chunks: BlobPart[] = [];
-	for (let offset = 0; offset < decoded.length; offset += 1152) {
+	for (let offset = 0; offset < length; offset += 1152) {
 		const l = pcm(left.subarray(offset, offset + 1152));
 		const encoded = encoder.encodeBuffer(l, right && pcm(right.subarray(offset, offset + 1152)));
 		if (encoded.length) chunks.push(Uint8Array.from(encoded));
 		if (offset % (1152 * 8) === 0) {
-			onProgress(offset / decoded.length);
+			onProgress(offset / length);
 			await new Promise((resolve) => setTimeout(resolve, 0));
 		}
 	}
@@ -148,11 +159,19 @@ async function encodeMp3Locally(
 	return new Blob(chunks, { type: 'audio/mpeg' });
 }
 
+function stereoMix(buffer: AudioBuffer): StereoMix {
+	const planes = Array.from({ length: buffer.numberOfChannels }, (_, index) =>
+		buffer.getChannelData(index)
+	);
+	return downmixPlanar(planes, buffer.length);
+}
+
 export const convertAudio: Converter = async (file, ctx) => {
 	const format = ctx.options.format ?? 'mp3';
 	if (format !== 'mp3' && format !== 'wav') throw new Error('Choose MP3 or WAV as the output format.');
 	if (ctx.signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
+	const bitrateKbps = parseBitrateKbps(ctx.options.bitrate);
 	const sourceBytes = await file.arrayBuffer();
 	// OfflineAudioContext decodes without opening an audio device. `new AudioContext()`
 	// costs a 200 ms+ main-thread stall on some machines just to initialise output.
@@ -166,8 +185,8 @@ export const convertAudio: Converter = async (file, ctx) => {
 			throw new Error(`“${file.name}” could not be decoded by this browser. Try a supported MP3, MPEG audio, or PCM WAV file.`);
 		}
 		if (ctx.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-		if (!decoded.length || !decoded.numberOfChannels || decoded.numberOfChannels > 2) {
-			throw new Error(`“${file.name}” needs mono or stereo audio with at least one sample.`);
+		if (!decoded.length || !decoded.numberOfChannels) {
+			throw new Error(`“${file.name}” needs at least one channel and one sample of audio.`);
 		}
 
 		if (decoded.duration > MAX_AUDIO_SECONDS) {
@@ -188,21 +207,25 @@ export const convertAudio: Converter = async (file, ctx) => {
 			durationSeconds: decoded.duration,
 			waveform: peaks(decoded)
 		};
+		const mix = stereoMix(decoded);
 		if (format === 'wav') {
 			ctx.onPhase?.('Writing WAV');
-			const blob = wav(decoded);
+			const blob = wav(mix, decoded.sampleRate);
 			ctx.onProgress(1);
 			return { blob, ext: 'wav', meta };
 		}
 		ctx.onPhase?.('Encoding MP3');
 		// The encoder (and its module parse) runs in a worker. The decoded PCM is
 		// transferred, not copied, so memory stays flat.
-		const channelData = Array.from({ length: decoded.numberOfChannels }, (_, index) =>
-			decoded.getChannelData(index)
-		);
+		const encoderRate = clampSampleRate(decoded.sampleRate);
+		// The frame header carries `encoderRate`, so PCM has to be resampled to it
+		// or the track plays fast or slow. A 96 kHz source is the case that matters.
+		const resampled = resampleStereo(mix, decoded.sampleRate, encoderRate);
+		const channelData = resampled.right ? [resampled.left, resampled.right] : [resampled.left];
 		const encoded = await encodeMp3InWorker(
 			channelData,
-			decoded.sampleRate,
+			encoderRate,
+			bitrateKbps,
 			(fraction) => ctx.onProgress(0.2 + fraction * 0.7),
 			ctx.signal
 		);
@@ -212,8 +235,14 @@ export const convertAudio: Converter = async (file, ctx) => {
 		}
 
 		// Worker unavailable (or it failed): decode again and encode in this tab.
-		const retry = await context.decodeAudioData(await file.arrayBuffer());
-		const blob = await encodeMp3Locally(retry, (fraction) => ctx.onProgress(0.2 + fraction * 0.75));
+		const retry = resampleStereo(
+			stereoMix(await context.decodeAudioData(await file.arrayBuffer())),
+			decoded.sampleRate,
+			encoderRate
+		);
+		const blob = await encodeMp3Locally(retry, encoderRate, bitrateKbps, (fraction) =>
+			ctx.onProgress(0.2 + fraction * 0.75)
+		);
 		ctx.onProgress(1);
 		return { blob, ext: 'mp3', meta };
 	} finally {

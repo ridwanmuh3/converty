@@ -20,6 +20,7 @@ function spawn(): Worker {
 export function encodeMp3InWorker(
 	channels: Float32Array[],
 	sampleRate: number,
+	bitrateKbps: number,
 	onProgress: (fraction: number) => void,
 	signal: AbortSignal
 ): Promise<Blob | null> {
@@ -80,7 +81,7 @@ export function encodeMp3InWorker(
 		signal.addEventListener('abort', onAbort, { once: true });
 		try {
 			target.postMessage(
-				{ type: 'encode-mp3', id, sampleRate, channels },
+				{ type: 'encode-mp3', id, sampleRate, bitrateKbps, channels },
 				channels.map((channel) => channel.buffer as ArrayBuffer)
 			);
 		} catch {

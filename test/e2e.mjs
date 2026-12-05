@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -24,6 +24,73 @@ const check = (name, condition, detail = '') => {
 
 const signature = async (path, length = 12) =>
 	(await readFile(path)).subarray(0, length).toString('latin1');
+
+/** MPEG audio bitrate tables; layer III indexes differ for MPEG-2/2.5 and MPEG-1. */
+const MPEG_BITRATES = {
+	1: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+	2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]
+};
+const MPEG_RATES = {
+	3: [44_100, 48_000, 32_000],
+	2: [22_050, 24_000, 16_000],
+	0: [11_025, 12_000, 8_000]
+};
+
+/** Reads the first valid MPEG audio frame header, so a test reads the real bitrate. */
+async function mp3Header(path) {
+	const bytes = await readFile(path);
+	let start = 0;
+	if (bytes.toString('ascii', 0, 3) === 'ID3') {
+		start = 10 + ((bytes[6] << 21) | (bytes[7] << 14) | (bytes[8] << 7) | bytes[9]);
+	}
+	for (let i = Math.max(0, start); i < bytes.length - 4; i += 1) {
+		if (bytes[i] !== 0xff || (bytes[i + 1] & 0xe0) !== 0xe0) continue;
+		const version = (bytes[i + 1] >> 3) & 0x03;
+		const layer = (bytes[i + 1] >> 1) & 0x03;
+		if (layer !== 1) continue;
+		const table = version === 3 ? MPEG_BITRATES[1] : MPEG_BITRATES[2];
+		const kbps = table[(bytes[i + 2] >> 4) & 0x0f];
+		if (kbps) {
+			return { kbps, version, offset: i, sampleRate: MPEG_RATES[version]?.[(bytes[i + 2] >> 2) & 0x03] ?? 0 };
+		}
+	}
+	return null;
+}
+
+/** Peak amplitude of an audio file, decoded by the same browser that produced it. */
+const audioPeak = async (path) =>
+	page.evaluate(async (base64) => {
+		const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+		const buffer = await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(bytes.buffer);
+		let peak = 0;
+		for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+			const data = buffer.getChannelData(channel);
+			for (let i = 0; i < data.length; i += 1) peak = Math.max(peak, Math.abs(data[i]));
+		}
+		return { peak, channels: buffer.numberOfChannels, duration: buffer.duration };
+	}, (await readFile(path)).toString('base64'));
+
+/**
+ * Duration and pitch of an audio file, read through the browser's own decoder.
+ * Pitch comes from zero crossings over the steady middle of the signal, which is
+ * enough to catch a track played at the wrong sample rate.
+ */
+const audioShape = async (path) =>
+	page.evaluate(async (base64) => {
+		const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+		const buffer = await new OfflineAudioContext(2, 1, 48_000).decodeAudioData(bytes.buffer);
+		const data = buffer.getChannelData(0);
+		const from = Math.floor(data.length * 0.3);
+		const to = Math.floor(data.length * 0.7);
+		let crossings = 0;
+		for (let i = from + 1; i < to; i += 1) {
+			if (data[i - 1] < 0 !== data[i] < 0) crossings += 1;
+		}
+		return {
+			duration: buffer.duration,
+			hertz: Math.round(crossings / 2 / ((to - from) / buffer.sampleRate))
+		};
+	}, (await readFile(path)).toString('base64'));
 
 /** Pixel size of an image file, measured by the same decoder the app uses. */
 const imageSize = async (path) =>
@@ -218,6 +285,160 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 		await page.evaluate(() => document.activeElement?.classList.contains('alert-success') ?? false)
 	);
 	await page.setViewportSize({ width: 1280, height: 900 });
+}
+
+/* ---------- Audio bitrate and fold-down ---------- */
+{
+	// These cases convert the same tool repeatedly, so they cannot share the
+	// suite-wide `convert()` path convention: a download that resolves late can
+	// otherwise land on a path an earlier case still points at. Each conversion
+	// here gets a unique file and its bytes are read once, immediately.
+	let sequence = 0;
+	const source = async (name, bytes) => {
+		const path = join(OUT, `${sequence}-src-${name}`);
+		await writeFile(path, bytes);
+		return path;
+	};
+	const render = async (slug, file, optionValues) => {
+		sequence += 1;
+		const tag = String(sequence);
+		await page.goto(`${BASE}/${slug}`, { waitUntil: 'networkidle' });
+		await page.waitForSelector('h1');
+		for (const [key, value] of Object.entries(optionValues)) {
+			await page.selectOption(`#option-${key}`, value);
+		}
+		await addFiles(file);
+		const button = page.getByRole('button', { name: /Convert 1 file/ });
+		await button.waitFor({ state: 'visible', timeout: 15_000 });
+		await page.waitForFunction(
+			() => !document.querySelector('button.btn-primary')?.hasAttribute('disabled')
+		);
+		await button.click();
+		await page.waitForSelector('.alert-success', { timeout: 120_000 });
+		const downloadButton = page.locator('button[aria-label^="Download "]').first();
+		await downloadButton.waitFor({ state: 'visible', timeout: 30_000 });
+		const downloadPromise = page.waitForEvent('download', { timeout: 30_000 });
+		await downloadButton.click();
+		const download = await downloadPromise;
+		const target = join(OUT, `bitrate-${tag}-${download.suggestedFilename()}`);
+		await download.saveAs(target);
+		return target;
+	};
+	const toneBytes = await readFile(join(FIXTURES, 'tone.wav'));
+
+	// Every case states its bitrate explicitly, so nothing has to be reset first:
+	// `render()` always sets the options it depends on.
+	const resetOptions = async () => {
+		await page.goto(`${BASE}/audio-converter`, { waitUntil: 'networkidle' });
+		const button = page.getByRole('button', { name: 'Reset options' });
+		if (await button.count()) await button.click();
+	};
+
+	// The default must stay 128 kbps: existing links, copy and baselines assume it.
+	await resetOptions();
+	const defaults = await render('audio-converter', await source('rate-default.wav', toneBytes), {
+		format: 'mp3'
+	});
+	check('audio: default output is still 128 kbps', (await mp3Header(defaults))?.kbps === 128, JSON.stringify(await mp3Header(defaults)));
+
+	const low = await render('audio-converter', await source('rate-64.wav', toneBytes), {
+		bitrate: '64',
+		format: 'mp3'
+	});
+	check('audio: the bitrate option reaches the encoder', (await mp3Header(low))?.kbps === 64, JSON.stringify(await mp3Header(low)));
+	check(
+		'audio: a lower bitrate makes a smaller file',
+		(await readFile(low)).length < (await readFile(defaults)).length,
+		`${(await readFile(low)).length} vs ${(await readFile(defaults)).length} bytes`
+	);
+
+	const high = await render('audio-converter', await source('rate-320.wav', toneBytes), {
+		bitrate: '320',
+		format: 'mp3'
+	});
+	check('audio: a higher bitrate makes a larger file', (await readFile(high)).length > (await readFile(defaults)).length);
+	check('audio: the high bitrate is in the frame header', (await mp3Header(high))?.kbps === 320, JSON.stringify(await mp3Header(high)));
+	check(
+		'audio: frame sync still parses at every bitrate',
+		(await Promise.all([defaults, low, high].map((path) => mp3Header(path)))).every(
+			(header) => header !== null && header.offset >= 0
+		)
+	);
+
+	// mp3-converter shares the option and the same worker path.
+	const viaMp3Tool = await render('mp3-converter', join(FIXTURES, 'tone.wav'), { bitrate: '96' });
+	check('mp3-converter: the bitrate option is honoured', (await mp3Header(viaMp3Tool))?.kbps === 96, JSON.stringify(await mp3Header(viaMp3Tool)));
+
+	// A stereo source with a silent left channel: reading channel 0 alone would
+	// report a healthy file as silence.
+	const rightOnly = await render('audio-converter', join(FIXTURES, 'tone-right-only.wav'), {
+		format: 'mp3',
+		bitrate: '128'
+	});
+	await page.waitForFunction(() => Boolean(document.querySelector('svg[aria-label^="Waveform"]')), null, {
+		timeout: 10_000
+	});
+	const waveform = await page.evaluate(() => {
+		const svg = document.querySelector('svg[aria-label^="Waveform"]');
+		return [...(svg?.querySelectorAll('rect') ?? [])].map((rect) => Number(rect.getAttribute('height')));
+	});
+	check(
+		'audio: the waveform reads every channel, not just the left',
+		waveform.length === 32 && Math.max(...waveform) > 1,
+		`${waveform.length} peaks, max ${waveform.length ? Math.max(...waveform) : 0}`
+	);
+	check('audio: right-only audio is not silenced', (await audioPeak(rightOnly)).peak > 0.1);
+
+	// A 5.1 source with energy only in the centre channel: planes 0 and 1 are
+	// silent, so cherry-picking them used to produce a silent MP3.
+	const surround = await render('audio-converter', join(FIXTURES, 'tone-51.wav'), {
+		format: 'mp3',
+		bitrate: '128'
+	});
+	const surroundPeak = await audioPeak(surround);
+	check(
+		'audio: a 5.1 source keeps its centre channel',
+		surroundPeak.peak > 0.05,
+		`peak ${surroundPeak.peak.toFixed(3)}`
+	);
+
+	// A 96 kHz source is beyond what the encoder accepts, so the header carries
+	// 48 kHz and the PCM must be resampled to match. Without that the track plays
+	// at half speed: 4 s of audio reported for a 2 s clip.
+	const aboveCeiling = await render('audio-converter', join(FIXTURES, 'tone-96k.wav'), {
+		format: 'mp3',
+		bitrate: '128'
+	});
+	const ceilingShape = await audioShape(aboveCeiling);
+	check(
+		'audio: a 96 kHz source keeps its duration',
+		Math.abs(ceilingShape.duration - 2) < 0.25,
+		`${ceilingShape.duration.toFixed(2)}s`
+	);
+	check(
+		'audio: a 96 kHz source keeps its pitch',
+		Math.abs(ceilingShape.hertz - 440) <= 20,
+		`${ceilingShape.hertz} Hz`
+	);
+	check(
+		'audio: a 96 kHz source is encoded at the clamped 48 kHz',
+		(await mp3Header(aboveCeiling))?.sampleRate === 48_000,
+		String((await mp3Header(aboveCeiling))?.sampleRate)
+	);
+
+	// Resetting the tool must restore the default bitrate, not the last choice.
+	// The button only exists while the stored options differ from the defaults,
+	// so customise first and then assert the reset actually undoes it.
+	await page.goto(`${BASE}/audio-converter`, { waitUntil: 'networkidle' });
+	await page.selectOption('#option-bitrate', '320');
+	const resetButton = page.getByRole('button', { name: 'Reset options' });
+	await resetButton.waitFor({ state: 'visible', timeout: 10_000 });
+	await resetButton.click();
+	check(
+		'audio: reset restores the default bitrate',
+		(await page.locator('#option-bitrate').inputValue()) === '128',
+		await page.locator('#option-bitrate').inputValue()
+	);
 }
 
 /* ---------- Universal drop entry ---------- */

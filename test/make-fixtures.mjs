@@ -410,4 +410,83 @@ function solidPng(width, height, [red, green, blue]) {
 	await writeFile(join(out, 'tone.wav'), wav);
 }
 
+/* ---------- Stereo WAV with a silent left channel ---------- */
+{
+	const rate = 44_100;
+	const length = rate / 2;
+	const data = Buffer.alloc(44 + length * 4);
+	data.write('RIFF', 0);
+	data.writeUInt32LE(data.length - 8, 4);
+	data.write('WAVEfmt ', 8);
+	data.writeUInt32LE(16, 16);
+	data.writeUInt16LE(1, 20);
+	data.writeUInt16LE(2, 22);
+	data.writeUInt32LE(rate, 24);
+	data.writeUInt32LE(rate * 4, 28);
+	data.writeUInt16LE(4, 32);
+	data.writeUInt16LE(16, 34);
+	data.write('data', 36);
+	data.writeUInt32LE(length * 4, 40);
+	for (let i = 0; i < length; i++) {
+		data.writeInt16LE(0, 44 + i * 4);
+		data.writeInt16LE(Math.round(Math.sin(i * 440 * 2 * Math.PI / rate) * 8000), 46 + i * 4);
+	}
+	await writeFile(join(out, 'tone-right-only.wav'), data);
+}
+
+/* ---------- 5.1 WAV whose only energy is in the centre channel ---------- */
+{
+	// A 5.1 WAV rather than a 5.1 MP4: this Chrome build decodes 6-channel AAC to
+	// silence, so an MP4 fixture would prove nothing about the fold-down.
+	const rate = 48_000;
+	const channels = 6;
+	const length = rate / 2;
+	const data = Buffer.alloc(44 + length * channels * 2);
+	data.write('RIFF', 0);
+	data.writeUInt32LE(data.length - 8, 4);
+	data.write('WAVEfmt ', 8);
+	data.writeUInt32LE(16, 16);
+	data.writeUInt16LE(1, 20);
+	data.writeUInt16LE(channels, 22);
+	data.writeUInt32LE(rate, 24);
+	data.writeUInt32LE(rate * channels * 2, 28);
+	data.writeUInt16LE(channels * 2, 32);
+	data.writeUInt16LE(16, 34);
+	data.write('data', 36);
+	data.writeUInt32LE(length * channels * 2, 40);
+	for (let i = 0; i < length; i++) {
+		const value = Math.round(Math.sin(i * 440 * 2 * Math.PI / rate) * 8000);
+		for (let channel = 0; channel < channels; channel++) {
+			data.writeInt16LE(channel === 2 ? value : 0, 44 + (i * channels + channel) * 2);
+		}
+	}
+	await writeFile(join(out, 'tone-51.wav'), data);
+}
+
+/* ---------- 96 kHz WAV tone ---------- */
+{
+	// Above lamejs's 48 kHz ceiling, so the encoder is told 48 kHz and the PCM has
+	// to be resampled to match or the track plays at half speed.
+	const rate = 96_000;
+	const seconds = 2;
+	const length = rate * seconds;
+	const data = Buffer.alloc(44 + length * 2);
+	data.write('RIFF', 0);
+	data.writeUInt32LE(data.length - 8, 4);
+	data.write('WAVEfmt ', 8);
+	data.writeUInt32LE(16, 16);
+	data.writeUInt16LE(1, 20);
+	data.writeUInt16LE(1, 22);
+	data.writeUInt32LE(rate, 24);
+	data.writeUInt32LE(rate * 2, 28);
+	data.writeUInt16LE(2, 32);
+	data.writeUInt16LE(16, 34);
+	data.write('data', 36);
+	data.writeUInt32LE(length * 2, 40);
+	for (let i = 0; i < length; i++) {
+		data.writeInt16LE(Math.round(Math.sin(i * 440 * 2 * Math.PI / rate) * 8000), 44 + i * 2);
+	}
+	await writeFile(join(out, 'tone-96k.wav'), data);
+}
+
 console.log('fixtures written to', out);

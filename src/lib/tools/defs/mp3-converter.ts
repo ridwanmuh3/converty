@@ -1,4 +1,5 @@
 import { LIMITS, OUTPUT } from '#lib/core/limits';
+import { BITRATE_CHOICES } from '#lib/pipelines/audio-downmix';
 import { defineTool } from '../define';
 
 export default defineTool({
@@ -23,15 +24,25 @@ export default defineTool({
 	arity: 'single',
 	copy: {
 		tagline: 'WAV and MPEG audio to MP3.',
-		description: `Convert WAV, MPEG audio and M4A files to MP3 at ${OUTPUT.mp3BitrateKbps} kbps, entirely in your browser.`,
+		description: `Convert WAV, MPEG audio and M4A files to MP3 at the bitrate you pick (${OUTPUT.mp3BitrateKbps} kbps by default), entirely in your browser.`,
 		fidelity: 'fair',
-		fidelityTitle: `Re-encoded at ${OUTPUT.mp3BitrateKbps} kbps`,
-		fidelityNote: `MP3 output is re-encoded at ${OUTPUT.mp3BitrateKbps} kbps. Converting an existing MP3 again loses quality; metadata is not retained.`,
+		fidelityTitle: 'Re-encoded MP3',
+		fidelityNote:
+			'MP3 output is re-encoded at the bitrate you choose. Converting an existing MP3 again loses quality; metadata is not retained.',
 		limitations: [
-			`Output is always MP3 at ${OUTPUT.mp3BitrateKbps} kbps — use the Audio Converter to choose WAV.`,
+			'Output is always MP3 — use the Audio Converter to choose WAV.',
 			`Audio is capped at ${LIMITS.maxAudioSeconds / 60} minutes and ${LIMITS.maxDecodedAudioBytes / 1024 / 1024} MB once decoded, because longer audio would use more memory than the tab has.`,
 			'M4A input depends on the browser’s AAC decoder.'
 		]
 	},
-	options: []
+	options: [
+		{
+			key: 'bitrate',
+			label: 'MP3 bitrate',
+			type: 'select',
+			choices: BITRATE_CHOICES.map((kbps) => ({ value: String(kbps), label: `${kbps} kbps` })),
+			defaultValue: String(OUTPUT.mp3BitrateKbps),
+			hint: 'Higher keeps more detail and makes a larger file.'
+		}
+	]
 });

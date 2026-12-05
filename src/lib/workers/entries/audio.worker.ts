@@ -1,5 +1,5 @@
 import { Mp3Encoder } from '@breezystack/lamejs';
-import { OUTPUT } from '#lib/core/limits';
+import { clampSampleRate } from '#lib/pipelines/audio-downmix';
 
 /**
  * MP3 encoding only. Decoding stays on the main thread because AudioContext is
@@ -10,6 +10,7 @@ interface EncodeRequest {
 	type: 'encode-mp3';
 	id: number;
 	sampleRate: number;
+	bitrateKbps: number;
 	channels: Float32Array[];
 }
 
@@ -49,10 +50,10 @@ scope.onmessage = async (event) => {
 	const request = event.data;
 	if (!request || request.type !== 'encode-mp3') return;
 
-	const { id, sampleRate } = request;
+	const { id, bitrateKbps } = request;
 	const channels = request.channels;
 	try {
-		const encoder = new Mp3Encoder(channels.length, sampleRate, OUTPUT.mp3BitrateKbps);
+		const encoder = new Mp3Encoder(channels.length, clampSampleRate(request.sampleRate), bitrateKbps);
 		const left = channels[0];
 		const right = channels[1];
 		const chunks: Uint8Array[] = [];

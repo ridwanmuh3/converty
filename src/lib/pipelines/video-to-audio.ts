@@ -1,6 +1,8 @@
 import { createFile } from 'mp4box';
-import { LIMITS, OUTPUT } from '#lib/core/limits';
+import { LIMITS } from '#lib/core/limits';
 import type { Converter } from '#lib/core/types';
+import { clampSampleRate, downmixInterleaved, parseBitrateKbps } from './audio-downmix';
+import { createResampler } from './audio-resample';
 
 const MAX_SECONDS = LIMITS.maxVideoSeconds;
 const FRAME_CHUNK = 1152;
@@ -43,6 +45,7 @@ export const convertVideoToMp3: Converter = async (file, ctx) => {
 		);
 	}
 
+	const bitrateKbps = parseBitrateKbps(ctx.options.bitrate);
 	const container = (await file.arrayBuffer()) as ArrayBuffer & { fileStart: number };
 	container.fileStart = 0;
 
@@ -56,7 +59,10 @@ export const convertVideoToMp3: Converter = async (file, ctx) => {
 	};
 	let carryLeft: Float32Array = new Float32Array(0);
 	let carryRight: Float32Array = new Float32Array(0);
-	let channels = 1;
+	/** Channels the encoder was opened with: 2 once the source is anything but mono. */
+	let encoderChannels = 1;
+	/** Buffers the resample step; a no-op when the source rate is already legal. */
+	let resampleSamples = createResampler(0, 0);
 	let expected = 0;
 	let seen = 0;
 	let decodeError = '';
@@ -72,18 +78,18 @@ export const convertVideoToMp3: Converter = async (file, ctx) => {
 
 	const push = (left: Float32Array, right: Float32Array | undefined) => {
 		carryLeft = join(carryLeft, left);
-		if (channels === 2) carryRight = join(carryRight, right ?? new Float32Array(0));
+		if (encoderChannels === 2) carryRight = join(carryRight, right ?? new Float32Array(left.length));
 
 		let offset = 0;
 		while (carryLeft.length - offset >= FRAME_CHUNK) {
 			encodeBlock(
 				carryLeft.subarray(offset, offset + FRAME_CHUNK),
-				channels === 2 ? carryRight.subarray(offset, offset + FRAME_CHUNK) : undefined
+				encoderChannels === 2 ? carryRight.subarray(offset, offset + FRAME_CHUNK) : undefined
 			);
 			offset += FRAME_CHUNK;
 		}
 		carryLeft = carryLeft.slice(offset);
-		if (channels === 2) carryRight = carryRight.slice(offset);
+		if (encoderChannels === 2) carryRight = carryRight.slice(offset);
 	};
 
 	mp4.onError = (error) => {
@@ -103,25 +109,33 @@ export const convertVideoToMp3: Converter = async (file, ctx) => {
 			return;
 		}
 
-		channels = Math.min(2, track.audio.channel_count || 1);
+		// Decode at the source channel count: a surround track carries its dialogue
+		// in the centre channel, which cherry-picking planes 0 and 1 discards.
+		const sourceChannels = track.audio.channel_count || 1;
+		encoderChannels = sourceChannels > 1 ? 2 : 1;
 		expected = track.nb_samples;
 		const sampleRate = track.audio.sample_rate;
+		const encoderRate = clampSampleRate(sampleRate);
+		// The frame header carries `encoderRate`; PCM at any other rate would play at
+		// the wrong speed, so resample while the samples arrive instead of buffering
+		// the whole track.
+		resampleSamples = createResampler(sampleRate, encoderRate);
 		const codec = normalizeCodec(track.codec);
 
-		state.encoder = new Mp3Encoder(channels, sampleRate, OUTPUT.mp3BitrateKbps);
+		state.encoder = new Mp3Encoder(encoderChannels, encoderRate, bitrateKbps);
 		state.decoder = new AudioDecoder({
 			output: (data) => {
 				const frames = data.numberOfFrames;
 				const interleaved = new Float32Array(frames * data.numberOfChannels);
 				data.copyTo(interleaved, { planeIndex: 0, format: 'f32' });
-				const left = new Float32Array(frames);
-				const right = channels === 2 ? new Float32Array(frames) : undefined;
-				for (let i = 0; i < frames; i += 1) {
-					left[i] = interleaved[i * data.numberOfChannels];
-					if (right) right[i] = interleaved[i * data.numberOfChannels + 1];
-				}
+				const mix = downmixInterleaved(interleaved, frames, data.numberOfChannels);
 				data.close();
-				push(left, right);
+				// A mono result cannot satisfy a stereo encoder; duplicating the channel
+				// keeps the frame count aligned without inventing signal.
+				const resampled = resampleSamples.push(
+					encoderChannels === 2 ? { left: mix.left, right: mix.right ?? mix.left } : mix
+				);
+				push(resampled.left, encoderChannels === 2 ? (resampled.right ?? resampled.left) : undefined);
 			},
 			error: (error) => {
 				decodeError = `The audio track could not be decoded (${error.message}).`;
@@ -129,7 +143,7 @@ export const convertVideoToMp3: Converter = async (file, ctx) => {
 		});
 
 		try {
-			state.decoder.configure({ codec, sampleRate, numberOfChannels: channels });
+			state.decoder.configure({ codec, sampleRate, numberOfChannels: sourceChannels });
 		} catch (error) {
 			decodeError = `This browser cannot decode “${codec}” audio. ${error instanceof Error ? error.message : ''}`;
 			return;
@@ -171,7 +185,11 @@ export const convertVideoToMp3: Converter = async (file, ctx) => {
 	await state.decoder.flush();
 	if (decodeError) throw new Error(decodeError);
 
-	if (carryLeft.length > 0) encodeBlock(carryLeft, channels === 2 ? carryRight : undefined);
+	const remainder = resampleSamples.flush();
+	if (remainder.left.length > 0) {
+		push(remainder.left, encoderChannels === 2 ? (remainder.right ?? remainder.left) : undefined);
+	}
+	if (carryLeft.length > 0) encodeBlock(carryLeft, encoderChannels === 2 ? carryRight : undefined);
 	const tail = state.encoder.flush();
 	if (tail.length) chunks.push(Uint8Array.from(tail));
 
