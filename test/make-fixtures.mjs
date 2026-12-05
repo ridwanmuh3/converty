@@ -101,6 +101,60 @@ await mkdir(out, { recursive: true });
 	await writeFile(join(out, 'report.pdf'), Buffer.from(doc.output('arraybuffer')));
 }
 
+/* ---------- Two-column PDF: a gutter, no table ---------- */
+{
+	const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+	const width = doc.internal.pageSize.getWidth();
+	const margin = 32;
+	const gutter = 28;
+	const column = (width - margin * 2 - gutter) / 2;
+	const leftX = margin;
+	const rightX = margin + column + gutter;
+
+	doc.setFont('helvetica', 'bold');
+	doc.setFontSize(16);
+	doc.text('Annual review', width / 2, 56, { align: 'center' });
+
+	doc.setFontSize(10);
+	doc.setFont('helvetica', 'normal');
+	const left = [
+		'This column carries the narrative of the year,',
+		'set in a measure narrow enough that the reader',
+		'follows one idea at a time before moving right',
+		'for the figures that support it.',
+		'',
+		'The extraction has to keep the two streams',
+		'apart, because interleaving them turns two tidy',
+		'paragraphs into one unreadable run of sentences.',
+		'',
+		...Array.from({ length: 6 }, (_, index) => `The commentary continues at line ${index + 1} below.`)
+	];
+	const right = [
+		'Revenue rose by eleven percent against a flat',
+		'market, and the margin held at the level the',
+		'board agreed in the spring.',
+		'',
+		'Headcount stayed flat while output grew, which',
+		'is the result the plan predicted, so the report',
+		'says so plainly.',
+		'',
+		...Array.from({ length: 6 }, (_, index) => `The summary continues at line ${index + 1} below.`)
+	];
+
+	let y = 96;
+	for (const line of left) {
+		if (line) doc.text(line, leftX, y);
+		y += 15;
+	}
+	y = 96;
+	for (const line of right) {
+		if (line) doc.text(line, rightX, y);
+		y += 15;
+	}
+
+	await writeFile(join(out, 'two-column.pdf'), Buffer.from(doc.output('arraybuffer')));
+}
+
 /* ---------- PDF with no text layer (simulated scan) ---------- */
 {
 	const doc = new jsPDF({ unit: 'mm', format: 'a4' });

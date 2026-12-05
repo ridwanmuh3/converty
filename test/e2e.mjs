@@ -940,6 +940,26 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	check('perf: pdf→word never fell back to the main thread', fallbacks === 0, `${fallbacks} fallback(s)`);
 }
 
+/* ---------- 4a. PDF to Word: a two-column page keeps its columns ---------- */
+{
+	const file = await convert('pdf-to-word', join(FIXTURES, 'two-column.pdf'), '1 file');
+	const zip = unzipSync(new Uint8Array(await readFile(file)));
+	const xml = zip['word/document.xml'] ? new TextDecoder().decode(zip['word/document.xml']) : '';
+	const body = [...xml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((match) => match[1]).join(' ');
+	check('pdf→word: two-column text keeps columns', /<w:tbl[ >]/.test(xml) === false, xml.slice(0, 200));
+	check(
+		'pdf→word: left column precedes right',
+		body.indexOf('narrative of the year') > -1 &&
+			body.indexOf('narrative of the year') < body.indexOf('Revenue rose by eleven percent'),
+		body.slice(0, 220)
+	);
+	check(
+		'pdf→word: neither column is interleaved',
+		!body.includes('set Revenue') && !body.includes('figures that support it. Revenue'),
+		body.slice(0, 220)
+	);
+}
+
 /* ---------- 5. Image ↔ PDF and worker execution ---------- */
 {
 	const file = await convert('jpg-to-pdf', join(FIXTURES, 'photo.jpg'), '1 file');
