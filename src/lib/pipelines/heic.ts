@@ -7,6 +7,32 @@ const EXT: Record<string, string> = { png: 'png', jpeg: 'jpg' };
 
 const LABEL: Record<string, string> = { png: 'PNG', jpeg: 'JPEG' };
 
+const TIMEOUT_MS = 30_000;
+
+function decodeFailure(name: string): string {
+	return `“${name}” could not be decoded as HEIC. The file may be damaged, or it is not a HEIC photo.`;
+}
+
+/**
+ * heic2any's Emscripten glue builds its dispatch functions with `new Function`.
+ * Under a Content-Security-Policy that does not allow 'unsafe-eval' the browser
+ * blocks that, and the library's promise never settles — the job would sit at
+ * "Converting" forever with no reason shown.
+ *
+ * Reading the policy is deliberate: actually attempting `new Function` would
+ * emit a CSP violation report even when the throw is caught, which pollutes the
+ * console the test suite asserts is clean. The meta tag is what this app ships.
+ */
+function evalAllowed(): boolean {
+	if (typeof document === 'undefined') return true;
+	const meta = document.querySelector('meta[http-equiv="content-security-policy"]');
+	const policy = meta?.getAttribute('content');
+	if (!policy) return true;
+	const scriptSrc = policy.match(/script-src([^;]*)/)?.[1] ?? '';
+	return scriptSrc.includes("'unsafe-eval'");
+}
+
+
 /**
  * HEIC is decoded with heic2any, which needs a DOM canvas. The client keeps
  * HEIC on the main thread, so this module is never bundled into the worker.
@@ -18,6 +44,11 @@ export const convertHeic: Converter = async (file, ctx) => {
 	const maxWidth = Number(ctx.options.maxWidth ?? 0);
 
 	ctx.onProgress(0.1);
+	if (!evalAllowed()) {
+		throw new Error(
+			`“${file.name}” cannot be decoded: this page's security policy blocks the JavaScript the HEIC decoder needs. Convert the photo to JPEG on a phone or in an image viewer, then drop the JPEG here.`
+		);
+	}
 	const heic2any = (await import('heic2any')).default;
 	let source: Blob;
 	try {
@@ -26,10 +57,9 @@ export const convertHeic: Converter = async (file, ctx) => {
 		// though, because the one lossy encode belongs to the final canvas.
 		const converted = await heic2any({ blob: file, toType: mime, quality: 1 });
 		source = (Array.isArray(converted) ? converted[0] : converted) as Blob;
+		if (!source || source.size === 0) throw new Error('empty');
 	} catch {
-		throw new Error(
-			`“${file.name}” could not be decoded as HEIC. The file may be damaged, or it is not a HEIC photo.`
-		);
+		throw new Error(decodeFailure(file.name));
 	}
 
 	ctx.onProgress(0.55);
