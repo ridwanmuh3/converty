@@ -86,7 +86,7 @@ Cloudflare Pages also works: build command `npm run build`, output directory `bu
 - Audio is capped at 10 minutes and 200 MB decoded; video audio is capped at 30 minutes. MP3 output is re-encoded at 128 kbps, so MP3 → MP3 loses quality.
 - Video audio extraction needs WebCodecs decode support for the clip's codec; unsupported browsers are told, not silently given a broken file.
 - PDF → JPG rasterises text and stops at 50 pages.
-- HEIC is decoded with heic2any on the main thread, so the HEIC route is not covered by the worker path.
+- HEIC cannot be decoded under this site's Content-Security-Policy. `heic2any` compiles its dispatch functions with `new Function`, which `script-src 'self' 'wasm-unsafe-eval'` blocks, so the HEIC routes fail immediately with an explanation rather than converting. JPEG/PNG/WebP input is unaffected.
 - Image → PDF can combine images into one PDF or keep one PDF per image; combined pages are sized individually and reordering is manual.
 - Images above 16.7 megapixels are scaled down to fit the browser canvas limit, and the page says so.
 - GIF → first frame only; HEIC/AVIF are input-only.
