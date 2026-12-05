@@ -415,6 +415,9 @@ export class BatchQueue {
 				job.phase = 'Complete';
 				job.state = 'done';
 				noteConversion();
+				// A pipeline that had to drop content says so here; the file is valid
+				// but the user would otherwise ship a partial result unknowingly.
+				for (const notice of output.meta?.notices ?? []) this.notify(notice);
 
 				// Preview cheaply on the main thread: an object URL for images and a
 				// duration probe only when the pipeline did not already report one.

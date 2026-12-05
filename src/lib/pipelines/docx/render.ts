@@ -1,9 +1,12 @@
 import type { jsPDF } from 'jspdf';
+import type { CellHookData } from 'jspdf-autotable';
 import {
 	PT_MM,
 	type Block,
+	type Cell,
 	type DocModel,
 	type Geometry,
+	type ImageBlock,
 	type Paragraph,
 	type RunStyle,
 	type Section,
@@ -92,6 +95,8 @@ interface Token {
 	space: boolean;
 	/** PAGE/NUMPAGES field; resolved against the current page while drawing. */
 	field?: 'page' | 'total';
+	/** Hyperlink target, when the source run was inside `w:hyperlink`. */
+	link?: string;
 }
 
 interface Line {
@@ -103,13 +108,23 @@ interface Line {
 
 const TAB_MM = 12.7;
 
+/** Accessible blue for link text, since PDF link state is invisible without it. */
+const LINK_COLOR: [number, number, number] = [5, 99, 193];
+
 function buildLines(
 	para: Paragraph,
 	measure: (text: string, style: RunStyle) => number,
 	availWidth: number
 ): Line[] {
 	// Flatten atoms into word/space tokens first.
-	type Raw = { text: string; style: RunStyle; isSpace: boolean; isBreak: boolean; field?: 'page' | 'total' };
+	type Raw = {
+		text: string;
+		style: RunStyle;
+		isSpace: boolean;
+		isBreak: boolean;
+		field?: 'page' | 'total';
+		link?: string;
+	};
 	const raw: Raw[] = [];
 	for (const atom of para.atoms) {
 		if (atom.kind === 'nl') {
@@ -131,7 +146,13 @@ function buildLines(
 			const parts = value.split(/([ \u00A0]+)/);
 			for (const part of parts) {
 				if (!part) continue;
-				raw.push({ text: part, style, isSpace: /^[ \u00A0]+$/.test(part), isBreak: false });
+				raw.push({
+					text: part,
+					style,
+					isSpace: /^[ \u00A0]+$/.test(part),
+					isBreak: false,
+					link: atom.link
+				});
 			}
 		}
 	}
@@ -173,7 +194,14 @@ function buildLines(
 			pushLine();
 		}
 
-		current.tokens.push({ text: item.text, style: item.style, width, space: item.isSpace, field: item.field });
+		current.tokens.push({
+			text: item.text,
+			style: item.style,
+			width,
+			space: item.isSpace,
+			field: item.field,
+			link: item.link
+		});
 		current.maxHeight = Math.max(current.maxHeight, height);
 		x += width;
 	}
@@ -201,10 +229,23 @@ function paraDefaultStyle(para: Paragraph): RunStyle {
 /* renderer                                                            */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Something the document asked for that the PDF cannot carry. The conversion
+ * still succeeds; the caller is expected to show these to the user, because a
+ * silent drop is what makes a file "convert but look wrong".
+ */
+export interface RenderNotice {
+	kind: 'image' | 'running-part';
+	message: string;
+}
+
 export interface RenderOptions {
 	pageSize?: string;
-	/** Known only on the second render pass; NUMPAGES fields need it. */
-	totalPages?: number;
+	/**
+	 * Page count for NUMPAGES. A string is the placeholder token patched after
+	 * layout, which is what makes a single pass possible.
+	 */
+	totalPages?: number | string;
 }
 
 export function resolveGeometry(docGeo: Geometry, pageSize: string | undefined): Geometry {
@@ -212,6 +253,16 @@ export function resolveGeometry(docGeo: Geometry, pageSize: string | undefined):
 	if (pageSize === 'letter') return { ...docGeo, wMm: 215.9, hMm: 279.4 };
 	return { ...docGeo };
 }
+
+/** Largest size with the source aspect ratio that fits the box, or null. */
+function fitWithin(w: number, h: number, boxW: number, boxH: number): { w: number; h: number } | null {
+	if (w <= 0 || h <= 0 || boxW <= 0 || boxH <= 0) return null;
+	const scale = Math.min(1, boxW / w, boxH / h);
+	return { w: w * scale, h: h * scale };
+}
+
+const TABLE_FONT_PT = 9;
+const TABLE_PAD_MM = 1.8;
 
 export async function renderDocx(
 	model: DocModel,
@@ -223,7 +274,7 @@ export async function renderDocx(
 		sourceName: string;
 	},
 	runAutoTable: (options: Record<string, unknown>) => void
-): Promise<void> {
+): Promise<RenderNotice[]> {
 	const fonts = buildFontRegistry(model, doc);
 
 	/** measure with the right font active */
@@ -251,6 +302,8 @@ export async function renderDocx(
 	let contentWidth = 0;
 	let margin = 0;
 	let bottomLimit = 0;
+	/** Where the page body may start, i.e. below a header that outgrew its band. */
+	let bodyTop = 0;
 
 	let currentPageGeom: Geometry | null = null;
 	/** 1-based page number of the page currently being drawn. */
@@ -262,6 +315,46 @@ export async function renderDocx(
 		return info?.pageNumber ?? pageNo;
 	};
 
+	/** Counts images jsPDF refused so the caller can report them once. */
+	let droppedImages = 0;
+	/** Set when a header/footer block did not fit its repeating band. */
+	let clippedRunningPart = false;
+
+	/**
+	 * jsPDF's decoders reject some encodings Word writes (truncated PNG data,
+	 * CMYK JPEGs). The page must still be produced, but the loss is counted.
+	 */
+	const drawImage = (block: ImageBlock, x: number, yTop: number, w: number, h: number): boolean => {
+		try {
+			doc.addImage(block.dataUrl, block.format, x, yTop, w, h);
+			return true;
+		} catch {
+			droppedImages += 1;
+			return false;
+		}
+	};
+
+	/** Fits an image into a box and draws it; returns the height it used. */
+	const placeImage = (block: ImageBlock, x: number, yTop: number, boxW: number, boxH: number): number => {
+		const size = fitWithin(block.wMm, block.hMm, boxW, boxH);
+		if (!size) return 0;
+		return drawImage(block, x, yTop, size.w, size.h) ? size.h : 0;
+	};
+
+	/** Applies a page's geometry to the cursor and decorates it. */
+	const enterPage = (geo: Geometry, section: Section) => {
+		pageWidth = geo.wMm;
+		pageHeight = geo.hMm;
+		margin = geo.leftMm;
+		contentWidth = geo.wMm - geo.leftMm - geo.rightMm;
+		bottomLimit = geo.hMm - geo.bottomMm;
+		y = geo.topMm;
+		const band = drawRunningParts(section, geo);
+		bodyTop = band.top;
+		y = band.top;
+		bottomLimit = band.bottom;
+	};
+
 	const startSection = (section: Section, firstOfDocument: boolean) => {
 		const geo = resolveGeometry(section.geo, ctx.options.pageSize);
 		currentPageGeom = geo;
@@ -269,45 +362,70 @@ export async function renderDocx(
 			doc.addPage([geo.wMm, geo.hMm]);
 			pageNo += 1;
 		}
-		pageWidth = geo.wMm;
-		pageHeight = geo.hMm;
-		margin = geo.leftMm;
-		contentWidth = geo.wMm - geo.leftMm - geo.rightMm;
-		bottomLimit = geo.hMm - geo.bottomMm;
-		y = geo.topMm;
-		drawRunningParts(section, geo);
+		enterPage(geo, section);
 	};
 
 	const newPage = (section: Section) => {
 		const geo = currentPageGeom!;
 		doc.addPage([geo.wMm, geo.hMm]);
 		pageNo += 1;
-		pageWidth = geo.wMm;
-		pageHeight = geo.hMm;
-		contentWidth = geo.wMm - geo.leftMm - geo.rightMm;
-		bottomLimit = geo.hMm - geo.bottomMm;
-		y = geo.topMm;
-		drawRunningParts(section, geo);
+		enterPage(geo, section);
 	};
 
-	/** Header/footer blocks: drawn at fixed offsets on every page. */
-	const drawRunningParts = (section: Section, geo: Geometry) => {
+	/**
+	 * Header/footer blocks: drawn at fixed offsets on every page. Returns where
+	 * the running part actually ended, so a header taller than the top margin
+	 * pushes the body down instead of being overwritten by it.
+	 */
+	const drawRunningParts = (section: Section, geo: Geometry): { top: number; bottom: number } => {
 		const savedY = y;
+		const bodyLimit = geo.hMm - geo.bottomMm;
+		// The footer's anchor is fixed, so its top edge is the body's real floor.
+		const footerAnchor = pageHeight - geo.footerMm - 4;
+		let top = geo.topMm;
 		if (section.header.length) {
 			y = geo.headerMm;
-			for (const block of section.header) {
-				if (block.kind !== 'p') continue;
-				drawParagraph(block, geo.leftMm, contentWidth, geo, () => {}, true);
-			}
+			drawRunningBlocks(section.header, geo, footerAnchor);
+			top = Math.max(geo.topMm, y);
 		}
 		if (section.footer.length) {
-			y = pageHeight - geo.footerMm - 4;
-			for (const block of section.footer) {
-				if (block.kind !== 'p') continue;
-				drawParagraph(block, geo.leftMm, contentWidth, geo, () => {}, true);
-			}
+			y = footerAnchor;
+			drawRunningBlocks(section.footer, geo, pageHeight - 2);
 		}
 		y = savedY; // running parts never move the body cursor
+		return {
+			top,
+			bottom: section.footer.length ? Math.min(bodyLimit, footerAnchor) : bodyLimit
+		};
+	};
+
+	/**
+	 * Header/footer content: paragraphs flow, images are shrunk into the band
+	 * they have, tables are flattened to rows. A real autoTable here could add
+	 * pages while a page is still being decorated.
+	 */
+	const drawRunningBlocks = (blocks: Block[], geo: Geometry, limit: number) => {
+		(globalThis as unknown as { __runDebug?: unknown[] }).__runDebug = [
+			...((globalThis as unknown as { __runDebug?: unknown[] }).__runDebug ?? []),
+			{ kinds: blocks.map((block) => block.kind), limit }
+		];
+		for (const block of blocks) {
+			if (block.kind === 'pagebreak') continue;
+			if (block.kind === 'p') {
+				drawParagraph(block, geo.leftMm, contentWidth, geo, () => {}, true);
+				continue;
+			}
+			// A running part may not spill past its band: the body is positioned
+			// from where it ends, so unbounded growth would swallow the page.
+			const room = limit - y;
+			if (block.kind === 'img') {
+				const used = room > 0 ? placeImage(block, geo.leftMm, y, contentWidth, room) : 0;
+				if (used === 0) clippedRunningPart = true;
+				y += used;
+				continue;
+			}
+			drawFlattenedTable(block, geo, limit);
+		}
 	};
 
 	const ensureSpace = (height: number, section: Section) => {
@@ -377,7 +495,8 @@ export async function renderDocx(
 				}
 				applyFont(doc, fonts, token.style);
 				doc.setFontSize(token.style.sizePt);
-				doc.setTextColor(token.style.color[0], token.style.color[1], token.style.color[2]);
+				const color = token.link ? LINK_COLOR : token.style.color;
+				doc.setTextColor(color[0], color[1], color[2]);
 
 				let drawX = x;
 				let drawY = baseline;
@@ -396,11 +515,22 @@ export async function renderDocx(
 				if (!token.space) {
 					doc.text(display, drawX, drawY);
 					const w = token.width;
-					if (token.style.underline || token.style.strike) {
+					if (token.style.underline || token.style.strike || token.link) {
 						const lw = Math.max(0.15, size / 40);
 						doc.setLineWidth(lw);
-						const ly = token.style.underline ? drawY + size * PT_MM * 0.12 : drawY - size * PT_MM * 0.3;
+						doc.setDrawColor(color[0], color[1], color[2]);
+						const ly =
+							token.style.underline || token.link
+								? drawY + size * PT_MM * 0.12
+								: drawY - size * PT_MM * 0.3;
 						doc.line(drawX, ly, drawX + w, ly);
+					}
+					// Internal anchors have no destination page in the output, so
+					// only absolute targets become annotations.
+					if (token.link && /^https?:/i.test(token.link)) {
+						doc.link(drawX, drawY - size * PT_MM * 0.85, w, size * PT_MM * 1.15, {
+							url: token.link
+						});
 					}
 				}
 				x += token.width;
@@ -413,6 +543,48 @@ export async function renderDocx(
 
 	/* ---------------- tables ---------------- */
 
+	/** Line count used to size a cell before autoTable wraps it. */
+	const textLines = (text: string, width: number): number => {
+		let count = 0;
+		for (const line of text.split(/\r\n|\r|\n/)) {
+			count += Math.max(1, (doc.splitTextToSize(line, width) as string[]).length);
+		}
+		return Math.max(1, count);
+	};
+
+	const tableStyle = (table: TableBlock): RunStyle => paraDefaultStyleOfTable(table);
+
+	/**
+	 * Header/footer tables become rows of text: their cells have no grid to sit
+	 * in, and dropping them is exactly the silence this renderer must not have.
+	 */
+	const drawFlattenedTable = (table: TableBlock, geo: Geometry, limit: number) => {
+		const style = tableStyle(table);
+		const rowHeight = TABLE_FONT_PT * PT_MM * 1.4;
+		applyFont(doc, fonts, { ...style, sizePt: TABLE_FONT_PT });
+		doc.setFontSize(TABLE_FONT_PT);
+		doc.setTextColor(style.color[0], style.color[1], style.color[2]);
+		for (const row of table.rows) {
+			const text = row
+				.filter((cell) => !cell.skip)
+				.map((cell) => cellText(cell).replace(/\s*\n\s*/g, ' ').trim())
+				.filter((value) => value !== '')
+				.join('  |  ');
+			if (!text) continue;
+			for (const line of doc.splitTextToSize(text, contentWidth) as string[]) {
+				// The band is fixed: a repeating header cannot push the page body
+				// down, so what does not fit is counted and reported instead.
+				if (y + rowHeight > limit) {
+					clippedRunningPart = true;
+					return;
+				}
+				y += rowHeight;
+				doc.text(line, geo.leftMm, y);
+			}
+		}
+	};
+
+	/** Images a cell holds, including through one level of nested table. */
 	const drawTable = (table: TableBlock, geo: Geometry, section: Section) => {
 		const grid = table.rows.map((row) => row.filter((cell) => !cell.skip));
 		if (!grid.length) return;
@@ -422,24 +594,7 @@ export async function renderDocx(
 			| { content: string; styles?: Record<string, unknown>; colSpan?: number; rowSpan?: number };
 		const rows: RowCell[][] = [];
 		const headerRow = table.header ? 0 : -1;
-
-		for (const cells of grid) {
-			rows.push(
-				cells.map((cell) => {
-					const content = cellText(cell).slice(0, 4000);
-					const cellStyles = cell.shade ? { fillColor: cell.shade } : undefined;
-					if (cell.colSpan > 1 || cell.rowSpan > 1) {
-						return {
-							content,
-							colSpan: cell.colSpan,
-							rowSpan: cell.rowSpan,
-							...(cellStyles ? { styles: cellStyles } : {})
-						};
-					}
-					return cellStyles ? { content, styles: cellStyles } : content;
-				})
-			);
-		}
+		const style = tableStyle(table);
 
 		// column widths from tblGrid, scaled to the content box
 		const widths = grid[0].flatMap((cell) => {
@@ -452,6 +607,71 @@ export async function renderDocx(
 		widths.forEach((w, i) => {
 			columnStyles[String(i)] = { cellWidth: w * scale };
 		});
+
+		/** Width of the cell at `index`, counting the columns it spans. */
+		const widthOf = (cells: Cell[], index: number): number => {
+			let column = 0;
+			for (let i = 0; i < index; i += 1) column += cells[i].colSpan;
+			let width = 0;
+			for (let k = 0; k < cells[index].colSpan; k += 1) width += (widths[column + k] ?? 0) * scale;
+			return width > 0 ? width : contentWidth / Math.max(1, cells.length);
+		};
+
+		const lineHeightMm =
+			(TABLE_FONT_PT / doc.internal.scaleFactor) * doc.getLineHeightFactor();
+		// A single row cannot be taller than the page, so cell images get a share
+		// of the content box instead of their requested size.
+		const imageBudget = Math.max(24, (bottomLimit - geo.topMm) * 0.45);
+
+		/** Cells that need drawing after autoTable paints their text. */
+		const imageCells = new Map<
+			object,
+			{ placed: { image: ImageBlock; w: number; h: number }[]; textHeight: number }
+		>();
+
+		for (const cells of grid) {
+			rows.push(
+				cells.map((cell, index) => {
+					const content = cellText(cell).slice(0, 4000);
+					const cellStyles: Record<string, unknown> = {};
+					if (cell.shade) cellStyles.fillColor = cell.shade;
+
+					const images = cellImages(cell);
+					const placed: { image: ImageBlock; w: number; h: number }[] = [];
+					const boxWidth = Math.max(6, widthOf(cells, index) - TABLE_PAD_MM * 2);
+					applyFont(doc, fonts, { ...style, sizePt: TABLE_FONT_PT });
+					doc.setFontSize(TABLE_FONT_PT);
+					const textHeight = content.trim() ? textLines(content, boxWidth) * lineHeightMm : 0;
+
+					let room = imageBudget;
+					for (const image of images) {
+						const size = fitWithin(image.wMm, image.hMm, boxWidth, room);
+						if (!size) continue;
+						placed.push({ image, ...size });
+						room -= size.h + 1.5;
+					}
+					if (placed.length) {
+						const reserved =
+							TABLE_PAD_MM * 2 +
+							textHeight +
+							placed.reduce((total, entry) => total + entry.h + 1.5, 0);
+						cellStyles.minCellHeight = Math.max(1, reserved);
+					}
+
+					if (cell.colSpan > 1 || cell.rowSpan > 1 || Object.keys(cellStyles).length) {
+						const def = {
+							content,
+							...(cell.colSpan > 1 ? { colSpan: cell.colSpan } : {}),
+							...(cell.rowSpan > 1 ? { rowSpan: cell.rowSpan } : {}),
+							...(Object.keys(cellStyles).length ? { styles: cellStyles } : {})
+						};
+						if (placed.length) imageCells.set(def, { placed, textHeight });
+						return def;
+					}
+					return content;
+				})
+			);
+		}
 
 		ensureSpace(20, section);
 
@@ -466,9 +686,9 @@ export async function renderDocx(
 			margin: { top: geo.topMm, bottom: geo.bottomMm, left: geo.leftMm, right: geo.rightMm },
 			columnStyles,
 			styles: {
-				font: fonts.familyOf(paraDefaultStyleOfTable(table)) ?? coreFamily('Calibri'),
-				fontSize: 9,
-				cellPadding: 1.8,
+				font: fonts.familyOf(style) ?? coreFamily('Calibri'),
+				fontSize: TABLE_FONT_PT,
+				cellPadding: TABLE_PAD_MM,
 				overflow: 'linebreak',
 				textColor: [25, 31, 40],
 				lineColor: [209, 214, 219],
@@ -480,7 +700,19 @@ export async function renderDocx(
 				fontStyle: 'bold'
 			},
 			bodyStyles: {
-				fontSize: 9
+				fontSize: TABLE_FONT_PT
+			},
+			didDrawCell: (data: CellHookData) => {
+				// Cell content is a one-line string, so the only way to keep an
+				// image inside a cell is to paint it after autoTable paints text.
+				const payload = imageCells.get(data.cell.raw as object);
+				if (!payload) return;
+				const boxWidth = Math.max(6, data.cell.width - data.cell.padding('horizontal'));
+				let top = data.cell.y + data.cell.padding('top') + payload.textHeight;
+				for (const entry of payload.placed) {
+					const left = data.cell.x + data.cell.padding('left') + Math.max(0, (boxWidth - entry.w) / 2);
+					if (drawImage(entry.image, left, top, entry.w, entry.h)) top += entry.h + 1.5;
+				}
 			}
 		});
 
@@ -499,19 +731,20 @@ export async function renderDocx(
 			return;
 		}
 		if (block.kind === 'img') {
-			let w = block.wMm;
-			let h = block.hMm;
-			if (w > contentWidth) {
-				h = (h / w) * contentWidth;
-				w = contentWidth;
+			// Shrink to the content box first: a page break cannot rescue an image
+			// that is taller than the box it is being drawn into.
+			const natural = fitWithin(block.wMm, block.hMm, contentWidth, Infinity);
+			if (!natural) return;
+			const boxHeight = bottomLimit - bodyTop;
+			let size = fitWithin(natural.w, natural.h, contentWidth, boxHeight);
+			if (!size) return;
+			if (y + size.h > bottomLimit) {
+				newPage(section);
+				size = fitWithin(natural.w, natural.h, contentWidth, bottomLimit - bodyTop) ?? size;
 			}
-			if (y + h > bottomLimit && h < bottomLimit - geo.topMm) newPage(section);
-			try {
-				doc.addImage(block.dataUrl, block.format, geo.leftMm + Math.max(0, (contentWidth - w) / 2), y, w, h);
-			} catch {
-				return; // unsupported image encoding — skip rather than fail the file
-			}
-			y += h + 4;
+			const left = geo.leftMm + Math.max(0, (contentWidth - size.w) / 2);
+			if (!drawImage(block, left, y, size.w, size.h)) return;
+			y += size.h + 4;
 			return;
 		}
 		if (block.kind === 'table') {
@@ -540,26 +773,77 @@ export async function renderDocx(
 	}
 
 	ctx.onProgress(1);
+
+	const notices: RenderNotice[] = [];
+	if (droppedImages > 0) {
+		notices.push({
+			kind: 'image',
+			message:
+				droppedImages === 1
+					? '1 image in this document could not be decoded and is missing from the PDF. Re-save it as PNG or JPEG in Word, then convert again.'
+					: `${droppedImages} images in this document could not be decoded and are missing from the PDF. Re-save them as PNG or JPEG in Word, then convert again.`
+		});
+	}
+	if (clippedRunningPart) {
+		notices.push({
+			kind: 'running-part',
+			message:
+				'Part of the header or footer did not fit the space Word reserves for it, so some of that content is not in the PDF.'
+		});
+	}
+	return notices;
 }
 
 /* ------------------------------------------------------------------ */
 /* helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-function cellText(cell: { blocks: Block[] }): string {
+function cellText(cell: { blocks: Block[] }, depth = 0): string {
 	const parts: string[] = [];
 	for (const block of cell.blocks) {
-		if (block.kind !== 'p') continue;
-		let text = '';
-		for (const atom of block.atoms) {
-			if (atom.kind === 'text') text += atom.text;
-			else if (atom.kind === 'tab') text += '\t';
-			else if (atom.kind === 'nl') text += '\n';
-			else if (atom.kind === 'field') text += '•';
+		if (block.kind === 'p') {
+			let text = '';
+			for (const atom of block.atoms) {
+				if (atom.kind === 'text') text += atom.text;
+				else if (atom.kind === 'tab') text += '\t';
+				else if (atom.kind === 'nl') text += '\n';
+				else if (atom.kind === 'field') text += '•';
+			}
+			parts.push(text);
+			continue;
 		}
-		parts.push(text);
+		if (block.kind === 'table' && depth < 2) parts.push(nestedTableText(block, depth));
 	}
 	return parts.join('\n');
+}
+
+/** A nested table has no grid of its own inside a cell, so its rows become text. */
+function nestedTableText(table: TableBlock, depth: number): string {
+	const lines: string[] = [];
+	for (const row of table.rows) {
+		const cells = row
+			.filter((cell) => !cell.skip)
+			.map((cell) => cellText(cell, depth + 1).replace(/\s*\n\s*/g, ' ').trim())
+			.filter((text) => text !== '');
+		if (cells.length) lines.push(cells.join('  |  '));
+	}
+	return lines.join('\n');
+}
+
+function cellImages(cell: { blocks: Block[] }, depth = 0): ImageBlock[] {
+	const images: ImageBlock[] = [];
+	for (const block of cell.blocks) {
+		if (block.kind === 'img') images.push(block);
+		else if (block.kind === 'table' && depth < 2) {
+			for (const row of block.rows) {
+				for (const inner of row) {
+					if (inner.skip) continue;
+					images.push(...cellImages(inner, depth + 1));
+				}
+			}
+		}
+	}
+	return images;
 }
 
 function paraDefaultStyleOfTable(table: TableBlock): RunStyle {
@@ -585,4 +869,3 @@ function paraDefaultStyleOfTable(table: TableBlock): RunStyle {
 		color: [25, 31, 40]
 	};
 }
-
