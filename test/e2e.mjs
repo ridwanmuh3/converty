@@ -25,6 +25,16 @@ const check = (name, condition, detail = '') => {
 const signature = async (path, length = 12) =>
 	(await readFile(path)).subarray(0, length).toString('latin1');
 
+/** Pixel size of an image file, measured by the same decoder the app uses. */
+const imageSize = async (path) =>
+	page.evaluate(async (base64) => {
+		const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+		const bitmap = await createImageBitmap(new Blob([bytes]));
+		const size = { width: bitmap.width, height: bitmap.height };
+		bitmap.close();
+		return size;
+	}, (await readFile(path)).toString('base64'));
+
 /** Per-item detail: font sizes, positions and the page MediaBox, for fidelity checks. */
 async function pdfDetail(path) {
 	const loadingTask = getDocument({
@@ -90,6 +100,17 @@ await context.addInitScript(() => {
 			super(url, options);
 			window.__workerCount += 1;
 		}
+	};
+});
+
+// Record the MIME type of every Blob the app hands to a download or a preview,
+// so a pipeline's declared output type is observable from the suite.
+await context.addInitScript(() => {
+	window.__blobTypes = [];
+	const native = URL.createObjectURL;
+	URL.createObjectURL = function (object) {
+		if (object instanceof Blob) window.__blobTypes.push(object.type);
+		return native.call(this, object);
 	};
 });
 
@@ -408,6 +429,58 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	check('image: WebP filename', webp.endsWith('.webp'), webp);
 }
 
+/* ---------- 1c. HEIC input honours the resize option ---------- */
+{
+	// The fixture is a 1600 × 1200 HEIC inlined by make-fixtures.mjs; Chrome cannot
+	// decode it without the app's decoder, so its size is a known constant.
+	const heic = join(FIXTURES, 'photo.heic');
+	if (!existsSync(heic)) console.log('skip  heic: photo.heic fixture is missing');
+	const resized = existsSync(heic)
+		? await convert('image-converter', heic, '1 file', { format: 'jpeg', maxWidth: '1280' })
+		: null;
+
+	check('heic: yields JPEG bytes', resized !== null && (await signature(resized, 3)) === '\xFF\xD8\xFF', resized ?? '');
+	check('heic: JPEG filename', resized !== null && resized.endsWith('.jpg'), resized ?? '');
+
+	// Was 1600 × 1200 before the option was read at all.
+	const after = resized ? await imageSize(resized) : { width: 0, height: 0 };
+	check(
+		'heic: resize option is honoured',
+		after.width === 1280 && after.height > 0 && after.height <= 1280,
+		`1600×1200 → ${after.width}×${after.height}`
+	);
+
+	// The pipeline must report the type it actually produced, not just name the file .jpg.
+	const outputTypes = await page.evaluate(() => window.__blobTypes ?? []);
+	check(
+		'heic: output is image/jpeg',
+		outputTypes.includes('image/jpeg') && !outputTypes.includes('image/png'),
+		outputTypes.join(', ')
+	);
+
+	// `heic-to-jpg` pins the format, so it exercises the same guard with no select.
+	const plain = existsSync(heic) ? await convert('heic-to-jpg', heic, '1 file') : null;
+	const plainTypes = await page.evaluate(() => window.__blobTypes ?? []);
+	check(
+		'heic-to-jpg: output is image/jpeg',
+		plain !== null && (await signature(plain, 3)) === '\xFF\xD8\xFF' && plainTypes.includes('image/jpeg'),
+		plainTypes.join(', ')
+	);
+
+	// "Original size" must stay a no-op: only ever downscale, never enlarge.
+	const fullSize = plain ? await imageSize(plain) : { width: 0, height: 0 };
+	check(
+		'heic-to-jpg: original dimensions are preserved',
+		fullSize.width === 1600 && fullSize.height === 1200,
+		`${fullSize.width}×${fullSize.height}`
+	);
+
+	// Options are remembered per tool, so put this tool back before the batch blocks.
+	await page.goto(`${BASE}/image-converter`, { waitUntil: 'networkidle' });
+	const reset = page.getByRole('button', { name: 'Reset options' });
+	if (await reset.count()) await reset.click();
+}
+
 /* ---------- 2. Word to PDF: layout fidelity against the DOCX itself ---------- */
 {
 	const file = await convert('word-to-pdf', join(FIXTURES, 'letter.docx'), '1 file');
@@ -663,17 +736,8 @@ async function convertCombined(slug, files, countLabel, optionValues = {}) {
 	);
 	check('compress: output is JPEG', file !== null && (await signature(file, 3)) === '\xFF\xD8\xFF', file ?? '');
 
-	const dimensions = async (path) =>
-		page.evaluate(async (base64) => {
-			const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-			const bitmap = await createImageBitmap(new Blob([bytes]));
-			const size = { width: bitmap.width, height: bitmap.height };
-			bitmap.close();
-			return size;
-		}, (await readFile(path)).toString('base64'));
-
-	const before = await dimensions(input);
-	const after = file ? await dimensions(file) : before;
+	const before = await imageSize(input);
+	const after = file ? await imageSize(file) : before;
 	check(
 		'compress: dimensions are preserved',
 		before.width === after.width && before.height === after.height,
