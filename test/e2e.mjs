@@ -55,7 +55,8 @@ async function pdfDetail(path) {
 			.map((item) => ({
 				str: item.str,
 				size: item.transform[3] || item.height,
-				x: item.transform[4]
+				x: item.transform[4],
+				y: item.transform[5]
 			}));
 		pages.push({ width: viewport.width, height: viewport.height, items });
 		p.cleanup();
@@ -527,6 +528,111 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	await page.getByRole('button', { name: 'Preview first page' }).click();
 	await page.waitForSelector('img[alt^="First page of"]', { timeout: 20_000 });
 	check('word→pdf: previews the first page on demand', await page.locator('img[alt^="First page of"]').isVisible());
+}
+
+/* ---------- 2b. Word to PDF: merges, links, page breaks ---------- */
+{
+	// The merged/link assertions need the parse output, which is discarded once
+	// rendered, so this one conversion opts in to the parser's text outline.
+	await page.goto(`${BASE}/word-to-pdf`, { waitUntil: 'networkidle' });
+	await page.evaluate(() => {
+		window.__docxDebugModel = true;
+		window.__docxOutline = undefined;
+	});
+	await addFiles(join(FIXTURES, 'merged.docx'));
+	await page.waitForFunction(
+		() => !document.querySelector('button.btn-primary')?.hasAttribute('disabled')
+	);
+	await page.getByRole('button', { name: /Convert 1 file/ }).click();
+	await page.waitForSelector('.alert-success', { timeout: 120_000 });
+	const downloadPromise = page.waitForEvent('download', { timeout: 30_000 });
+	await page.locator('button[aria-label^="Download "]').first().click();
+	const merged = join(OUT, 'word-to-pdf-merged.pdf');
+	await (await downloadPromise).saveAs(merged);
+
+	const outline = await page.evaluate(() => window.__docxOutline ?? null);
+	const blocks = outline?.[0] ?? [];
+	const tables = blocks.filter((block) => block.kind === 'table');
+	const table = tables[0];
+
+	// A vertically merged cell is absorbed by the cell above it, so its text is
+	// present in exactly one cell of the grid and the rest are marked skipped.
+	const spanning = table
+		? table.rows.flatMap((row, index) =>
+				row.filter((cell) => cell.text.includes('Spanning label')).map((cell) => ({ row: index, cell }))
+			)
+		: [];
+	const visible = spanning.filter((entry) => !entry.cell.skip);
+	check(
+		'docx: vMerge continuation cells are absorbed, not repeated',
+		spanning.length === 3 &&
+			visible.length === 1 &&
+			visible[0].row === 1 &&
+			spanning.filter((entry) => entry.row > 1).every((entry) => entry.cell.skip),
+		JSON.stringify(spanning.map((entry) => [entry.row, entry.cell.skip]))
+	);
+	check(
+		'docx: a vMerge restart measures its full row span',
+		visible[0]?.cell.rowSpan === 3,
+		JSON.stringify(spanning.map((entry) => entry.cell.rowSpan))
+	);
+	// The horizontal merge shifts the vMerge cell from tc index 1 to tc index 2,
+	// so a run matched on tc index finds no continuation above it.
+	const restartIndex = table?.rows[1].findIndex((cell) => cell.text.includes('Spanning label')) ?? -1;
+	const continueIndex = table?.rows[2].findIndex((cell) => cell.text.includes('Spanning label')) ?? -1;
+	check(
+		'docx: vMerge runs are matched on grid columns, not tc index',
+		restartIndex >= 0 && continueIndex >= 0 && restartIndex !== continueIndex && visible[0]?.cell.rowSpan === 3,
+		`restart at tc ${restartIndex}, continue at tc ${continueIndex}`
+	);
+	check(
+		'docx: gridSpan survives alongside a vertical merge',
+		table?.rows[0].length === 1 && table?.rows[0][0].colSpan === 4 && table?.rows[1][0].colSpan === 2,
+		JSON.stringify(table?.rows.map((row) => row.map((cell) => [cell.text, cell.colSpan])))
+	);
+
+	const prose = blocks.find((block) => block.kind === 'p' && block.text.includes('full report'));
+	check(
+		'docx: hyperlink targets are kept, not just their text',
+		prose?.links.includes('https://example.com/quarterly-report') && prose.text.includes('Read the full report'),
+		JSON.stringify(prose?.links)
+	);
+
+	const breakAt = blocks.findIndex((block) => block.kind === 'pagebreak');
+	check(
+		'docx: an in-paragraph page break adds no empty paragraph',
+		breakAt >= 0 &&
+			blocks.slice(breakAt + 1).every((block) => block.kind !== 'p' || block.text.trim() !== ''),
+		JSON.stringify(blocks.slice(breakAt - 1, breakAt + 2))
+	);
+
+	// End to end: whatever the model says, the page must not draw the text thrice.
+	const mergedText = await pdfText(merged);
+	const occurrences = mergedText.split('Spanning label').length - 1;
+	check('docx: merged cells are not duplicated', occurrences === 1, `${occurrences} occurrence(s)`);
+	check(
+		'docx: merged-cell table keeps its other cells',
+		['Merged header', 'Overview', 'Alpha', 'North', 'Gamma', 'Zeta'].every((value) => mergedText.includes(value)),
+		mergedText.slice(0, 200)
+	);
+
+	const mergedPages = await pdfDetail(merged);
+	const closing = mergedPages[1]?.items.find((item) => item.str.includes('Start of the second page'));
+	check(
+		'docx: the page break starts a new page exactly once',
+		mergedPages.length === 2 &&
+			mergedPages[0].items.some((item) => item.str.includes('End of the first page')) &&
+			Boolean(closing),
+		`${mergedPages.length} page(s)`
+	);
+	// A blank paragraph left behind by the break pushed the first line down one
+	// line height; the two pages' first lines must sit at the same offset.
+	const opening = mergedPages[0]?.items.find((item) => item.str.includes('Read the'));
+	check(
+		'docx: text after a page break starts at the top margin',
+		Boolean(opening && closing) && Math.abs(mergedPages[0].height - opening.y - (mergedPages[1].height - closing.y)) <= 6,
+		`page1 top offset=${opening ? mergedPages[0].height - opening.y : NaN} page2=${closing ? mergedPages[1].height - closing.y : NaN}`
+	);
 }
 
 /* ---------- 3. Excel to PDF ---------- */

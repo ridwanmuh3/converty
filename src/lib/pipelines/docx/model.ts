@@ -13,7 +13,7 @@ export interface RunStyle {
 }
 
 export type Atom =
-	| { kind: 'text'; text: string; style: RunStyle }
+	| { kind: 'text'; text: string; style: RunStyle; link?: string }
 	| { kind: 'tab'; style: RunStyle }
 	| { kind: 'nl' }
 	| { kind: 'field'; which: 'page' | 'total'; style: RunStyle };
