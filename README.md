@@ -18,7 +18,7 @@ Eighteen file converters that run entirely in the browser. No upload endpoint, n
 | Header and footer | `/header-footer-pdf` | Text layer added, content untouched |
 | Compress image | `/compress-image` | Re-encoded, dimensions optional |
 | PDF → JPG | `/pdf-to-jpg` | Rendered pages |
-| HEIC → JPG | `/heic-to-jpg` | Re-encoded JPEG |
+| HEIC → JPG | `/heic-to-jpg` | Blocked by the page's CSP — explains instead of converting |
 | Word → PDF | `/word-to-pdf` | Good, not identical |
 | Excel → PDF | `/excel-to-pdf` | Good for tables |
 | PDF → Word | `/pdf-to-word` | Text first, layout second |
@@ -41,12 +41,12 @@ npm run build      # static site in ./build
 npm run preview    # serve ./build with clean URLs (test/serve.mjs)
 npm run check      # svelte-check + TypeScript
 npm run fixtures   # generate test/fixtures
-npm run test:e2e    # Chromium end-to-end conversions, workers and offline (115 checks)
+npm run test:e2e    # Chromium end-to-end conversions, workers and offline
 npm run test:perf   # long-task and timing gate against test/perf-baseline.json (scaled by a CPU calibration, so slower machines are not false failures)
-npm run test:design # tokens, contrast, touch targets, overflow, dark mode + Lighthouse-style page perf & SEO audit (306 checks)
+npm run test:design # tokens, contrast, touch targets, overflow, dark mode + Lighthouse-style page perf & SEO audit
 ```
 
-`test:e2e` needs Chromium. Set `CHROME_PATH` if it is not at `/usr/bin/chromium-browser`.
+`test:e2e` and `test:design` need Chromium. Set `CHROME_PATH` if it is not at `/usr/bin/chromium-browser`.
 
 The design audit's Lighthouse-style section scans every prerendered page for SEO head hygiene (title and description length, canonical, Open Graph, indexability, viewport, lang, a single h1, favicon, image alt text) and runs Core Web Vitals on the two page shapes with 'good'-band thresholds: paint metrics under 2.5 s, CLS under 0.1, and budgets of 40 requests, 500 KB transferred and 350 KB of script per page.
 
