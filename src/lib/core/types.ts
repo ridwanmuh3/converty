@@ -21,6 +21,11 @@ export interface ConvertMeta {
 	durationSeconds?: number;
 	/** 32 normalised peak amplitudes (0–1), oldest first, for a waveform preview. */
 	waveform?: number[];
+	/**
+	 * Content the source asked for that the output could not carry. The file is
+	 * still valid; these are shown to the user because a silent drop is worse.
+	 */
+	notices?: string[];
 }
 
 export interface ConvertOutput {

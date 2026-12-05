@@ -10,6 +10,7 @@ import {
 	Footer,
 	Header,
 	HeadingLevel,
+	ImageRun,
 	PageBreak,
 	PageNumber,
 	Packer,
@@ -280,6 +281,188 @@ await mkdir(out, { recursive: true });
 		.replace(/<w:vMerge w:val="continue"\/>/g, '<w:vMerge/>');
 	packed['word/document.xml'] = new TextEncoder().encode(documentXml);
 	await writeFile(join(out, 'merged.docx'), zipSync(packed));
+}
+
+/* ---------- DOCX: images inside a cell, nested table, header band, over-tall image ---------- */
+{
+	const cellPng = solidPng(120, 80, [30, 140, 220]);
+	const headerPng = solidPng(60, 30, [220, 90, 30]);
+	// 1400 px tall at 96 dpi is 370 mm — taller than any A4 content box, which is
+	// exactly the size that used to be drawn straight past the bottom margin.
+	const tallPng = solidPng(40, 1400, [90, 200, 90]);
+
+	const document = new Document({
+		sections: [
+			{
+				properties: {
+					page: {
+						size: { width: 11906, height: 16838 },
+						margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 }
+					}
+				},
+				headers: {
+					default: new Header({
+						children: [
+							new Paragraph({
+								children: [
+									new ImageRun({
+										type: 'png',
+										data: headerPng,
+										transformation: { width: 60, height: 30 }
+									}),
+									new TextRun('Company logo')
+								]
+							}),
+							// A table in the running band used to be skipped whole.
+							new Table({
+								rows: [
+									new TableRow({
+										children: [
+											new TableCell({ children: [new Paragraph('Header col A')] }),
+											new TableCell({ children: [new Paragraph('Header col B')] })
+										]
+									})
+								]
+							})
+						]
+					})
+				},
+				children: [
+					new Paragraph({ text: 'Illustrated report' }),
+					new Table({
+						width: { size: 100, type: WidthType.PERCENTAGE },
+						rows: [
+							new TableRow({
+								children: [
+									new TableCell({ children: [new Paragraph('Diagram')] }),
+									new TableCell({
+										children: [
+											new Paragraph({
+												children: [
+													new ImageRun({
+														type: 'png',
+														data: cellPng,
+														transformation: { width: 120, height: 80 }
+													})
+												]
+											})
+										]
+									})
+								]
+							}),
+							new TableRow({
+								children: [
+									new TableCell({ children: [new Paragraph('Breakdown')] }),
+									new TableCell({
+										children: [
+											new Paragraph('Nested table follows'),
+											new Table({
+												rows: [
+													new TableRow({
+														children: [
+															new TableCell({ children: [new Paragraph('Inner A')] }),
+															new TableCell({ children: [new Paragraph('Inner B')] })
+														]
+													})
+												]
+											}),
+											new Paragraph('Nested table above')
+										]
+									})
+								]
+							})
+						]
+					}),
+					new Paragraph({
+						children: [
+							new ImageRun({
+								type: 'png',
+								data: tallPng,
+								transformation: { width: 40, height: 1400 }
+							})
+						]
+					})
+				]
+			}
+		]
+	});
+
+	await writeFile(join(out, 'images.docx'), await Packer.toBuffer(document));
+}
+
+/* ---------- DOCX: an image inside the header band ---------- */
+{
+	// The header keeps its own relationships part, exactly as Word writes it:
+	// the renderer must be handed the image by the parser, not re-resolve it.
+	const png = solidPng(60, 30, [220, 90, 30]);
+	const document = new Document({
+		sections: [
+			{
+				properties: {
+					page: {
+						size: { width: 11906, height: 16838 },
+						margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 }
+					}
+				},
+				headers: {
+					default: new Header({
+						children: [
+							new Paragraph({
+								children: [
+									new ImageRun({ type: 'png', data: png, transformation: { width: 60, height: 30 } }),
+									new TextRun('Company logo')
+								]
+							})
+						]
+					})
+				},
+				children: [
+					new Paragraph({ text: 'Header image report' }),
+					new Paragraph({
+						children: [
+							new ImageRun({
+								type: 'png',
+								data: solidPng(120, 80, [30, 140, 220]),
+								transformation: { width: 120, height: 80 }
+							})
+						]
+					})
+				]
+			}
+		]
+	});
+
+	await writeFile(join(out, 'header-image.docx'), await Packer.toBuffer(document));
+}
+
+/* ---------- DOCX: an image jsPDF cannot decode (must surface a notice) ---------- */
+{
+	const whole = solidPng(120, 80, [40, 90, 160]);
+	// A valid PNG signature with the IDAT payload cut short: parseDocx accepts it
+	// on the signature alone, and jsPDF's inflater is what rejects it.
+	const broken = whole.subarray(0, 60);
+	const document = new Document({
+		sections: [
+			{
+				properties: {
+					page: {
+						size: { width: 11906, height: 16838 },
+						margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 }
+					}
+				},
+				children: [
+					new Paragraph({ text: 'Undecodable image ahead' }),
+					new Paragraph({
+						children: [
+							new ImageRun({ type: 'png', data: broken, transformation: { width: 120, height: 80 } })
+						]
+					}),
+					new Paragraph({ text: 'Text after the image' })
+				]
+			}
+		]
+	});
+	await writeFile(join(out, 'broken-image.docx'), await Packer.toBuffer(document));
 }
 
 /* ---------- XLSX ---------- */

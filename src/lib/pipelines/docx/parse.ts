@@ -821,7 +821,19 @@ function parsePartBlocks(ctx: ParseCtx, path: string): Block[] {
 	const doc = parseXml(new TextDecoder().decode(bytes));
 	if (!doc) return [];
 	const root = doc.documentElement;
-	return parseBlocks(ctx, root, path);
+
+	// Relationships are per part: a header's r:embed ids are meaningless in the
+	// document's map, so a header image would resolve to nothing. Swap in this
+	// part's own rels for the walk, then put the document's back.
+	const name = path.slice(path.lastIndexOf('/') + 1);
+	const partRels = resolveRelsWithFallback(ctx.zip, `${baseDir(path)}_rels/${name}.rels`);
+	const documentRels = ctx.rels;
+	ctx.rels = partRels.size > 0 ? partRels : documentRels;
+	try {
+		return parseBlocks(ctx, root, path);
+	} finally {
+		ctx.rels = documentRels;
+	}
 }
 
 /* ------------------------------------------------------------------ */

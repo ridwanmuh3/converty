@@ -3,6 +3,12 @@ import type { Converter } from '#lib/core/types';
 import { parseDocx } from './docx/parse';
 import { renderDocx, resolveGeometry } from './docx/render';
 
+/**
+ * Placeholder drawn where NUMPAGES belongs. Control characters never occur in
+ * document text, so patching the token afterwards cannot touch real content.
+ */
+const TOTAL_PAGES_TOKEN = '\u0001\u0001';
+
 export const convertDocxToPdf: Converter = async (file, ctx) => {
 	ctx.onPhase?.('Reading document');
 	const model = await parseDocx(file);
@@ -21,7 +27,8 @@ export const convertDocxToPdf: Converter = async (file, ctx) => {
 		return doc;
 	};
 
-	const renderOptions = (totalPages?: number) => ({
+	/** A string totalPages is the placeholder token, patched once the count is known. */
+	const renderOptions = (totalPages: number | string | undefined) => ({
 		options: { pageSize: ctx.options.pageSize, totalPages },
 		onProgress: (fraction: number) => ctx.onProgress(0.15 + fraction * 0.75),
 		signal: ctx.signal,
@@ -38,22 +45,38 @@ export const convertDocxToPdf: Converter = async (file, ctx) => {
 				)
 			)
 		);
-	const hasNumPages = hasField('total');
 
-	// NUMPAGES is unknowable mid-render; count pages on a throwaway pass first.
-	let totalPages: number | undefined;
-	if (hasNumPages) {
+	// NUMPAGES is unknowable mid-render. jsPDF can rewrite the drawn token once
+	// the last page exists, which needs no second layout; but its replacement is
+	// byte-oriented and only sound while every font is a core font, so a document
+	// with an embedded TTF still pays for the probe pass.
+	const hasNumPages = hasField('total');
+	const singlePass = hasNumPages && model.fonts.size === 0;
+
+	const doc = makeDoc();
+	const notices: string[] = [];
+	const draw = async (target: typeof doc, totalPages: number | string | undefined) => {
+		const rendered = await renderDocx(model, target, renderOptions(totalPages), (options) =>
+			autoTable(target as never, options as never)
+		);
+		notices.push(...rendered.map((notice) => notice.message));
+	};
+
+	ctx.onPhase?.('Laying out pages');
+	if (hasNumPages && !singlePass) {
 		const probe = makeDoc();
 		await renderDocx(model, probe, renderOptions(undefined), (options) =>
 			autoTable(probe as never, options as never)
 		);
-		totalPages = probe.getNumberOfPages();
+		await draw(doc, probe.getNumberOfPages());
+	} else {
+		await draw(doc, singlePass ? TOTAL_PAGES_TOKEN : undefined);
+		if (singlePass) doc.putTotalPages(TOTAL_PAGES_TOKEN);
 	}
 
-	const doc = makeDoc();
-	ctx.onPhase?.('Laying out pages');
-	await renderDocx(model, doc, renderOptions(totalPages), (options) => autoTable(doc as never, options as never));
-
 	ctx.onProgress(1);
-	return { blob: doc.output('blob'), meta: { pages: doc.getNumberOfPages() } };
+	return {
+		blob: doc.output('blob'),
+		meta: { pages: doc.getNumberOfPages(), notices: notices.length ? notices : undefined }
+	};
 };

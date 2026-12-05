@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { unzipSync } from 'fflate';
 import { startServer } from './serve.mjs';
 
@@ -12,6 +12,8 @@ const BASE = `http://localhost:4173${paths}`;
 const FIXTURES = join(process.cwd(), 'test', 'fixtures');
 const OUT = join(process.cwd(), 'test', 'out');
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/chromium-browser';
+/** PDF user units per millimetre, so image rectangles can be read in layout units. */
+const MM_PT = 72 / 25.4;
 
 await mkdir(OUT, { recursive: true });
 
@@ -63,6 +65,65 @@ async function pdfDetail(path) {
 	}
 	await loadingTask.destroy();
 	return pages;
+}
+
+/**
+ * Every image painted on a page, with the placement rectangle in millimetres
+ * measured from the top-left corner of the MediaBox — the units the renderer
+ * lays out in, so a regression reads as "drawn below the margin".
+ */
+async function pdfImages(path) {
+	const data = new Uint8Array(await readFile(path));
+	const loadingTask = getDocument({ data, verbosity: 0 });
+	const doc = await loadingTask.promise;
+	const PT_MM = 72 / 25.4;
+	const names = Object.fromEntries(Object.entries(OPS).map(([name, code]) => [code, name]));
+	const pages = [];
+	for (let page = 1; page <= doc.numPages; page += 1) {
+		const p = await doc.getPage(page);
+		const view = p.getViewport({ scale: 1 });
+		const operators = await p.getOperatorList();
+		const images = [];
+		let matrix = null;
+		for (let i = 0; i < operators.fnArray.length; i += 1) {
+			const name = names[operators.fnArray[i]];
+			if (name === 'transform') matrix = operators.argsArray[i];
+			else if (name === 'paintImageXObject' || name === 'paintJpegXObject') {
+				// A PDF image matrix is [a, b, c, d, e, f]: e/f are the position and
+				// a/d the width/height. Taking the first four values instead reads the
+				// scale as coordinates, which put every image near the page bottom.
+				const m = matrix ?? [1, 0, 0, 1, 0, 0];
+				const [w, , , h, x, y] = [m[0], m[1], m[2], m[3], m[4], m[5]];
+				images.push({
+					name: operators.argsArray[i][0],
+					xMm: x / PT_MM,
+					// PDF y grows upward; the renderer's y grows downward.
+					topMm: (view.height - (y + h)) / PT_MM,
+					wMm: w / PT_MM,
+					hMm: h / PT_MM
+				});
+			}
+		}
+		pages.push({ width: view.width, height: view.height, images });
+		p.cleanup();
+	}
+	await loadingTask.destroy();
+	return pages;
+}
+
+/** URLs reachable from a page's link annotations. */
+async function pdfLinks(path) {
+	const loadingTask = getDocument({ data: new Uint8Array(await readFile(path)), verbosity: 0 });
+	const doc = await loadingTask.promise;
+	const urls = [];
+	for (let page = 1; page <= doc.numPages; page += 1) {
+		for (const annotation of await (await doc.getPage(page)).getAnnotations()) {
+			const url = 'url' in annotation ? annotation.url : undefined;
+			if (url) urls.push(url);
+		}
+	}
+	await loadingTask.destroy();
+	return urls;
 }
 
 async function pdfText(path) {
@@ -684,6 +745,100 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 		'docx: text after a page break starts at the top margin',
 		Boolean(opening && closing) && Math.abs(mergedPages[0].height - opening.y - (mergedPages[1].height - closing.y)) <= 6,
 		`page1 top offset=${opening ? mergedPages[0].height - opening.y : NaN} page2=${closing ? mergedPages[1].height - closing.y : NaN}`
+	);
+
+	// T4 keeps the target in the model; the page must carry it, not just blue text.
+	const links = await pdfLinks(merged);
+	check(
+		'docx: a hyperlink becomes a link annotation',
+		links.some((url) => url === 'https://example.com/quarterly-report'),
+		links.join(', ')
+	);
+}
+
+/* ---------- 2c. Word to PDF: images and nested tables are not dropped ---------- */
+{
+	const file = await convert('word-to-pdf', join(FIXTURES, 'images.docx'), '1 file');
+	const text = await pdfText(file);
+	const pages = await pdfImages(file);
+	const pageHeightMm = pages[0].height / MM_PT;
+	const firstPage = pages[0].images;
+
+	// The fixture puts one image in a table cell and one that is taller than the
+	// A4 content box, plus a nested table and a table in the header band.
+	check(
+		'word→pdf: image inside a table cell is present',
+		firstPage.some((image) => image.topMm > 25.4),
+		`${firstPage.length} image(s) on page 1`
+	);
+	check(
+		'word→pdf: nested table text survives the cell',
+		text.includes('Inner A') && text.includes('Inner B') && text.includes('Nested table follows'),
+		text.slice(0, 260)
+	);
+	check(
+		'word→pdf: table in the header renders its text',
+		text.includes('Header col A') && text.includes('Header col B'),
+		text.slice(0, 160)
+	);
+
+	// Word sized the tall image at 10.6 × 370 mm; being inside the content box
+	// proves it was scaled, and no page may paint anything past the MediaBox.
+	const tall = pages
+		.flatMap((page) => page.images)
+		.sort((a, b) => b.hMm - a.hMm)[0];
+	check(
+		'word→pdf: an over-tall image is scaled into the content box',
+		Boolean(tall) && tall.hMm <= pageHeightMm - 50.8 + 0.5 && tall.topMm >= 25,
+		tall ? `${tall.hMm.toFixed(1)} mm at ${tall.topMm.toFixed(1)} mm` : 'image missing'
+	);
+	const stray = pages.flatMap((page, index) =>
+		page.images
+			.filter(
+				(image) =>
+					image.topMm < -0.5 ||
+					image.topMm + image.hMm > page.height / MM_PT + 0.5 ||
+					image.xMm < -0.5 ||
+					image.xMm + image.wMm > page.width / MM_PT + 0.5
+			)
+			.map((image) => `${index + 1}:${image.topMm.toFixed(1)}+${image.hMm.toFixed(1)}`)
+	);
+	check('word→pdf: no image is drawn outside the MediaBox', stray.length === 0, stray.join(', '));
+}
+
+/* ---------- 2d. Word to PDF: images inside the header band ---------- */
+{
+	const file = await convert('word-to-pdf', join(FIXTURES, 'header-image.docx'), '1 file');
+	const pages = await pdfImages(file);
+	const inHeader = (page) =>
+		page.images.filter((image) => image.topMm + image.hMm <= 25.4 && image.topMm >= 0);
+
+	check(
+		'word→pdf: header image is drawn, not skipped',
+		inHeader(pages[0]).length > 0,
+		JSON.stringify(pages[0].images.map((image) => image.topMm.toFixed(1)))
+	);
+	// A running part repeats: every page must carry it, not only the first.
+	check(
+		'word→pdf: the header image repeats on every page',
+		pages.every((page) => inHeader(page).length > 0),
+		`${pages.length} page(s)`
+	);
+}
+
+/* ---------- 2e. Word to PDF: an undecodable image is reported, not deleted ---------- */
+{
+	const file = await convert('word-to-pdf', join(FIXTURES, 'broken-image.docx'), '1 file');
+	const text = await pdfText(file);
+	check(
+		'word→pdf: a failed image does not fail the document',
+		text.includes('Undecodable image ahead') && text.includes('Text after the image')
+	);
+	const notice = await page.locator('.alert-warning').first().innerText().catch(() => '');
+	check(
+		'word→pdf: a dropped image is surfaced to the user',
+		/could not be decoded/i.test(notice),
+		notice.slice(0, 120)
 	);
 }
 
