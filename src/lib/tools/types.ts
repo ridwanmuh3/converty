@@ -16,6 +16,7 @@ export type PipelineId =
 	| 'video-to-audio'
 	| 'merge-pdf'
 	| 'split-pdf'
+	| 'annotate-pdf'
 	| 'compress-image';
 
 export type WorkerFamily =

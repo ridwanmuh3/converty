@@ -210,6 +210,9 @@ for (const slug of [
 	'pdf-to-word',
 	'merge-pdf',
 	'split-pdf',
+	'watermark-pdf',
+	'page-numbers-pdf',
+	'header-footer-pdf',
 	'compress-image',
 	'image-to-pdf'
 ]) {
@@ -295,6 +298,9 @@ const SEO_PATHS = [
 	'pdf-to-word/',
 	'merge-pdf/',
 	'split-pdf/',
+	'watermark-pdf/',
+	'page-numbers-pdf/',
+	'header-footer-pdf/',
 	'compress-image/',
 	'mp3-converter/',
 	'mp4-to-mp3/',
@@ -358,10 +364,12 @@ const seenDescriptions = new Map();
 			seenDescriptions.set(head.description, key);
 		}
 	}
+	// Pages are added by several tickets at once, so the count is never hardcoded:
+	// every path listed above must have been prerendered with its own title.
 	check(
-		'seo: all 15 tool pages plus the home page are prerendered',
-		SEO_PATHS.length === 16 && seenTitles.size === 16,
-		`${seenTitles.size} unique titles`
+		`seo: all ${SEO_PATHS.length} prerendered pages have unique titles`,
+		seenTitles.size === SEO_PATHS.length,
+		`${seenTitles.size} of ${SEO_PATHS.length} unique titles`
 	);
 	await page.close();
 }
