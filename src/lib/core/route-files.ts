@@ -24,7 +24,7 @@ export interface DropAnalysis {
 	notices: DropNotice[];
 }
 
-const KIND_LABEL: Record<FileKind, string> = {
+export const KIND_LABEL: Record<FileKind, string> = {
 	png: 'PNG images',
 	jpeg: 'JPEG images',
 	webp: 'WebP images',
@@ -43,6 +43,15 @@ const KIND_LABEL: Record<FileKind, string> = {
 };
 
 const mb = (bytes: number): string => (bytes / 1024 / 1024).toFixed(1);
+
+/**
+ * A many-to-one tool cannot produce anything from fewer files than it needs, so
+ * do not offer a dead end (e.g. Merge PDF for one PDF). Shared with the chain
+ * chooser, where the file count is always one.
+ */
+export function viableChoices(choices: OutputChoice[], fileCount: number): OutputChoice[] {
+	return choices.filter((choice) => choice.tool.minFiles <= fileCount);
+}
 
 const IMAGE_KINDS = new Set<FileKind>(['png', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'heic']);
 
@@ -106,9 +115,7 @@ export async function analyzeDrop(files: File[]): Promise<DropAnalysis> {
 	// so do not offer a dead end in the chooser (e.g. Merge PDF for one PDF).
 	const groups: FileGroup[] = [];
 	for (const group of byKey.values()) {
-		group.choices = group.choices.filter(
-			(choice) => choice.tool.minFiles <= group.files.length
-		);
+		group.choices = viableChoices(group.choices, group.files.length);
 		if (group.choices.length === 0) {
 			notices.push({
 				message: `The available converters for ${group.label.toLowerCase()} need more files than this drop contains.`,

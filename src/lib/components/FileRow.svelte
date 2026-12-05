@@ -1,8 +1,19 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import {
+		chain,
+		chainGroup,
+		chainTargetFor,
+		claimChain,
+		openChain,
+		releaseChain,
+		type ChainTarget
+	} from '#lib/core/chain.svelte';
 	import { formatBytes } from '#lib/core/format';
 	import type { Job, JobState } from '#lib/core/queue.svelte';
-	import type { ToolIcon } from '#lib/tools/registry';
+	import type { OutputChoice, ToolIcon } from '#lib/tools/registry';
 	import Icon from './Icon.svelte';
+	import OutputChooser from './OutputChooser.svelte';
 
 	let {
 		job,
@@ -11,6 +22,7 @@
 		onRemove,
 		onRetry,
 		oncancel,
+		onContinue,
 		busy = false,
 		showDownload = true,
 		canReorder = false,
@@ -24,6 +36,8 @@
 		onRemove: (id: string) => void;
 		onRetry: (id: string) => void;
 		oncancel: (id: string) => void;
+		/** Notified when this row's result is handed to another tool. */
+		onContinue?: (job: Job) => void;
 		/** True while the batch runner is active; queue mutations are refused then. */
 		busy?: boolean;
 		/** Many-to-one tools show one combined download, not partial files. */
@@ -48,6 +62,46 @@
 	let pdfPreview = $state<string | null>(null);
 	let previewBusy = $state(false);
 	let previewError = $state('');
+
+	/** The valid next outputs for this result; null hides the Continue action. */
+	let chainTarget = $state<ChainTarget | null>(null);
+	let continueButton = $state<HTMLButtonElement | null>(null);
+
+	// Computed eagerly for every finished row, because a result with no valid next
+	// tool (e.g. a produced ZIP) must hide the button rather than offer a dead end.
+	$effect(() => {
+		const blob = job.state === 'done' ? job.result : null;
+		const name = job.resultName;
+		chainTarget = null;
+		if (!blob) return;
+
+		let current = true;
+		chainTargetFor(blob, name)
+			.then((target) => {
+				if (current) chainTarget = target;
+			})
+			.catch(() => {
+				if (current) chainTarget = null;
+			});
+		return () => {
+			current = false;
+		};
+	});
+
+	const chooserOpen = $derived(chain.row === job.id && chainTarget !== null);
+
+	async function choose(choice: OutputChoice) {
+		const target = chainTarget;
+		if (!target) return;
+		onContinue?.(job);
+		await openChain(job.id, choice, target.file);
+	}
+
+	async function cancelChain() {
+		releaseChain();
+		await tick();
+		continueButton?.focus();
+	}
 
 	async function togglePdfPreview() {
 		if (pdfPreview) {
@@ -201,6 +255,16 @@
 				{/if}
 			</div>
 		{/if}
+
+		{#if chooserOpen && chainTarget}
+			<div class="mt-3">
+				<OutputChooser
+					groups={[chainGroup(chainTarget)]}
+					onselect={(_, choice) => choose(choice)}
+					oncancel={cancelChain}
+				/>
+			</div>
+		{/if}
 	</div>
 
 	<div class="flex w-full flex-wrap items-center justify-end gap-1 pl-8 sm:w-auto sm:shrink-0 sm:pl-0">
@@ -237,6 +301,20 @@
 			>
 				<Icon name="download" size={16} />
 				<span>Download</span>
+			</button>
+		{/if}
+
+		{#if job.state === 'done' && chainTarget && !busy}
+			<button
+				type="button"
+				class="btn btn-ghost btn-sm"
+				bind:this={continueButton}
+				aria-expanded={chooserOpen}
+				onclick={() => (chooserOpen ? releaseChain() : claimChain(job.id))}
+				aria-label="Continue with {job.resultName} in another tool"
+			>
+				<Icon name="arrow-right" size={16} />
+				<span>Continue with this file</span>
 			</button>
 		{/if}
 
