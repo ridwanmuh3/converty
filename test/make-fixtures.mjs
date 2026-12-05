@@ -6,9 +6,11 @@ import { jsPDF } from 'jspdf';
 import {
 	AlignmentType,
 	Document,
+	ExternalHyperlink,
 	Footer,
 	Header,
 	HeadingLevel,
+	PageBreak,
 	PageNumber,
 	Packer,
 	Paragraph,
@@ -16,8 +18,10 @@ import {
 	Table,
 	TableRow,
 	TableCell,
+	VerticalMergeType,
 	WidthType
 } from 'docx';
+import { unzipSync, zipSync } from 'fflate';
 import * as XLSX from 'xlsx';
 
 const out = join(process.cwd(), 'test', 'fixtures');
@@ -188,6 +192,94 @@ await mkdir(out, { recursive: true });
 	});
 
 	await writeFile(join(out, 'letter.docx'), await Packer.toBuffer(document));
+}
+
+/* ---------- DOCX: merged cells, hyperlink target, in-paragraph page break ---------- */
+{
+	const document = new Document({
+		sections: [
+			{
+				properties: {
+					page: {
+						size: { width: 11906, height: 16838 },
+						margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 }
+					}
+				},
+				children: [
+					new Paragraph({
+						children: [
+							new TextRun('Read the '),
+							new ExternalHyperlink({
+								link: 'https://example.com/quarterly-report',
+								children: [new TextRun('full report')]
+							}),
+							new TextRun(' for the figures behind this table.')
+						]
+					}),
+					new Table({
+						width: { size: 100, type: WidthType.PERCENTAGE },
+						rows: [
+							new TableRow({
+								tableHeader: true,
+								children: [
+									new TableCell({ columnSpan: 4, children: [new Paragraph('Merged header')] })
+								]
+							}),
+							new TableRow({
+								children: [
+									new TableCell({ columnSpan: 2, children: [new Paragraph('Overview')] }),
+									new TableCell({
+										verticalMerge: VerticalMergeType.RESTART,
+										children: [new Paragraph('Spanning label')]
+									}),
+									new TableCell({ children: [new Paragraph('Alpha')] })
+								]
+							}),
+							// Word leaves the merged text in the continuation cells, so a
+							// parser that fails to absorb them draws it once per row.
+							new TableRow({
+								children: [
+									new TableCell({ children: [new Paragraph('North')] }),
+									new TableCell({ children: [new Paragraph('1200')] }),
+									new TableCell({
+										verticalMerge: VerticalMergeType.CONTINUE,
+										children: [new Paragraph('Spanning label')]
+									}),
+									new TableCell({ children: [new Paragraph('Gamma')] })
+								]
+							}),
+							new TableRow({
+								children: [
+									new TableCell({ children: [new Paragraph('South')] }),
+									new TableCell({ children: [new Paragraph('1400')] }),
+									new TableCell({
+										verticalMerge: VerticalMergeType.CONTINUE,
+										children: [new Paragraph('Spanning label')]
+									}),
+									new TableCell({ children: [new Paragraph('Zeta')] })
+								]
+							})
+						]
+					}),
+					// A page break at the end of a paragraph must not leave a blank
+					// line behind on the page it opened.
+					new Paragraph({
+						children: [new TextRun('End of the first page.'), new PageBreak()]
+					}),
+					new Paragraph('Start of the second page.')
+				]
+			}
+		]
+	});
+
+	const packed = unzipSync(new Uint8Array(await Packer.toBuffer(document)));
+	const documentXml = new TextDecoder()
+		.decode(packed['word/document.xml'])
+		// ECMA-376: bare <w:vMerge/> means "continue"; Word never writes the
+		// explicit val="continue" the library emits.
+		.replace(/<w:vMerge w:val="continue"\/>/g, '<w:vMerge/>');
+	packed['word/document.xml'] = new TextEncoder().encode(documentXml);
+	await writeFile(join(out, 'merged.docx'), zipSync(packed));
 }
 
 /* ---------- XLSX ---------- */

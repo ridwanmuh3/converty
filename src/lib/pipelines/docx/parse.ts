@@ -541,15 +541,20 @@ function parseParagraph(ctx: ParseCtx, p: Element, basePart: string, out: Block[
 		afterMm: paraProps.after !== undefined ? paraProps.after * TWIP_MM : 3.5,
 		lineMul,
 		marker,
-		sizePt: paraProps.numId ? defaultStyle.sizePt : defaultStyle.sizePt
+		sizePt: defaultStyle.sizePt
 	};
 
-	let sawContent = false;
+	/**
+	 * Anything this paragraph already produced. A paragraph that only broke the
+	 * page must not also leave a blank line at the top of the next one.
+	 */
+	let emitted = false;
 	/** Emits the accumulated paragraph (if it holds anything) to `out`. */
 	const flush = () => {
 		if (para.atoms.length > 0) {
-			out.push(para);
-			sawContent = false;
+			// Copy: the accumulator keeps filling up after the break.
+			out.push({ ...para, atoms: para.atoms });
+			emitted = true;
 			para.atoms = [];
 		}
 	};
@@ -557,7 +562,7 @@ function parseParagraph(ctx: ParseCtx, p: Element, basePart: string, out: Block[
 	let fieldPhase: 'none' | 'instr' | 'result' = 'none';
 	let fieldInstr = '';
 
-	const handleChild = (child: Element): void => {
+	const handleChild = (child: Element, link?: string): void => {
 		if (child.namespaceURI !== W) return;
 		switch (child.localName) {
 			case 'r': {
@@ -572,7 +577,7 @@ function parseParagraph(ctx: ParseCtx, p: Element, basePart: string, out: Block[
 								const which = fieldInstr.includes('NUMPAGES') ? 'total' : fieldInstr.includes('PAGE') ? 'page' : null;
 								if (which) {
 									para.atoms.push({ kind: 'field', which, style });
-									sawContent = true;
+									emitted = true;
 								}
 								fieldPhase = 'result';
 							}
@@ -588,46 +593,62 @@ function parseParagraph(ctx: ParseCtx, p: Element, basePart: string, out: Block[
 						const text = node.textContent ?? '';
 						if (text) {
 							assertLatin(text, ctx.sourceName);
-							para.atoms.push({ kind: 'text', text, style });
-							sawContent = true;
+							para.atoms.push(link ? { kind: 'text', text, style, link } : { kind: 'text', text, style });
+							emitted = true;
 						}
 					} else if (node.localName === 'tab') {
 						para.atoms.push({ kind: 'tab', style });
-						sawContent = true;
+						emitted = true;
 					} else if (node.localName === 'br') {
 						if (wAttr(node, 'type') === 'page') {
 							flush();
 							out.push({ kind: 'pagebreak' });
+							emitted = true;
 						} else {
 							para.atoms.push({ kind: 'nl' });
-							sawContent = true;
+							emitted = true;
 						}
 					} else if (node.localName === 'drawing' || node.localName === 'pict') {
 						const image = imageFromDrawing(node, ctx, basePart);
 						if (image) {
 							flush();
 							out.push(image.block);
+							emitted = true;
 						}
 					}
 				}
 				break;
 			}
-			case 'hyperlink':
+			case 'hyperlink': {
+				const rid = child.getAttributeNS(R, 'id');
+				const target = rid ? ctx.rels.get(rid) : undefined;
+				// External targets are absolute URLs; an internal link names a
+				// bookmark in this document, which becomes a fragment.
+				const anchor = wAttr(child, 'anchor');
+				const href =
+					target && /^[a-z][a-z0-9+.-]*:/i.test(target)
+						? target
+						: anchor
+							? `#${anchor}`
+							: undefined;
+				for (const childOfChild of Array.from(child.children)) handleChild(childOfChild, href);
+				break;
+			}
 			case 'ins':
 			case 'smartTag':
-				for (const childOfChild of Array.from(child.children)) handleChild(childOfChild);
+				for (const childOfChild of Array.from(child.children)) handleChild(childOfChild, link);
 				break;
 			case 'fldSimple': {
 				const instr = child.getAttribute('w:instr') ?? child.getAttribute('instr') ?? '';
 				const style = toRunStyle(resolveRunStyle(ctx, styleId, {}));
 				if (instr.includes('NUMPAGES')) {
 					para.atoms.push({ kind: 'field', which: 'total', style });
-					sawContent = true;
+					emitted = true;
 				} else if (instr.includes('PAGE')) {
 					para.atoms.push({ kind: 'field', which: 'page', style });
-					sawContent = true;
+					emitted = true;
 				} else {
-					for (const childOfChild of Array.from(child.children)) handleChild(childOfChild);
+					for (const childOfChild of Array.from(child.children)) handleChild(childOfChild, link);
 				}
 				break;
 			}
@@ -638,8 +659,9 @@ function parseParagraph(ctx: ParseCtx, p: Element, basePart: string, out: Block[
 
 	for (const child of Array.from(p.children)) handleChild(child);
 
-	// A paragraph with no atoms still occupies a line (Word blank-line spacing).
-	if (para.atoms.length > 0 || !sawContent) out.push(para);
+	// A paragraph with no atoms still occupies a line (Word blank-line spacing),
+	// unless all it did was break the page — a page break is not a blank line.
+	if (para.atoms.length > 0 || !emitted) out.push(para);
 }
 
 /** Baseline font size for line-height maths when lineRule is exact. */
@@ -668,23 +690,30 @@ function parseTable(ctx: ParseCtx, tbl: Element, basePart: string, out: Block[])
 	}
 
 	const rowsRaw = wKids(tbl, 'tr');
-	const parsedRows: Cell[][] = [];	for (const tr of rowsRaw) {
-		const cells: Cell[] = [];
+
+	interface RawCell {
+		blocks: Block[];
+		shade?: [number, number, number];
+		colSpan: number;
+		/** ECMA-376: a bare `<w:vMerge/>` continues the merge above it. */
+		merge: 'none' | 'restart' | 'continue';
+	}
+
+	const rawRows: { cells: RawCell[]; starts: number[] }[] = [];
+	for (const tr of rowsRaw) {
+		const cells: RawCell[] = [];
+		const starts: number[] = [];
+		let column = 0;
 		for (const tc of wKids(tr, 'tc')) {
 			const tcPr = wKid(tc, 'tcPr');
 			let colSpan = 1;
-			let rowSpan = 1;
-			let skip = false;
+			let merge: RawCell['merge'] = 'none';
 			let shade: [number, number, number] | undefined;
-			let cellWidthTw = 0;
 			if (tcPr) {
 				const span = wKid(tcPr, 'gridSpan');
 				if (span) colSpan = Math.max(1, num(wAttr(span, 'val')) ?? 1);
 				const vMerge = wKid(tcPr, 'vMerge');
-				if (vMerge) {
-					const v = wAttr(vMerge, 'val');
-					if (v === 'continue') skip = true;
-				}
+				if (vMerge) merge = (wAttr(vMerge, 'val') ?? 'continue') === 'restart' ? 'restart' : 'continue';
 				const shd = wKid(tcPr, 'shd');
 				if (shd) {
 					const fill = wAttr(shd, 'fill');
@@ -696,63 +725,70 @@ function parseTable(ctx: ParseCtx, tbl: Element, basePart: string, out: Block[])
 						];
 					}
 				}
-				const w = wKid(tcPr, 'tcW');
-				if (w && wAttr(w, 'type') === 'dxa') cellWidthTw = num(wAttr(w, 'w')) ?? 0;
 			}
 			const blocks: Block[] = [];
 			for (const child of Array.from(tc.children)) {
 				if (child.namespaceURI === W && child.localName === 'p') parseParagraph(ctx, child, basePart, blocks);
 				else if (child.namespaceURI === W && child.localName === 'tbl') parseTable(ctx, child, basePart, blocks);
 			}
-			cells.push({ blocks, wMm: 0, shade, colSpan, rowSpan, skip });
+			starts.push(column);
+			cells.push({ blocks, shade, colSpan, merge });
+			column += colSpan;
 		}
-		// measure vMerge run lengths to set rowSpan on the restart cell
-		parsedRows.push(cells);
+		rawRows.push({ cells, starts });
 	}
-	for (let r = 0; r < parsedRows.length; r += 1) {
-		const cells = parsedRows[r];
-		for (let c = 0; c < cells.length; c += 1) {
-			const tcPr = wKids(rowsRaw[r], 'tc')[c] ? wKid(wKids(rowsRaw[r], 'tc')[c], 'tcPr') : undefined;
-			const vMerge = tcPr ? wKid(tcPr, 'vMerge') : undefined;
-			if (vMerge && wAttr(vMerge, 'val') !== 'continue' && !vMerge.hasAttributeNS(W, 'val')) {
-				let span = 1;
-				for (let rr = r + 1; rr < parsedRows.length; rr += 1) {
-					const tcEls = wKids(rowsRaw[rr], 'tc');
-					const candidate = tcEls[c];
-					if (!candidate) break;
-					const pr = wKid(candidate, 'tcPr');
-					const vm = pr ? wKid(pr, 'vMerge') : null;
-					if (vm && !wAttr(vm, 'val')) span += 1;
-					else break;
-				}
-				cells[c].rowSpan = span;
-				for (let rr = r + 1; rr < r + span && rr < parsedRows.length; rr += 1) {
-					if (parsedRows[rr][c]) parsedRows[rr][c].skip = true;
-				}
+
+	// vMerge runs are matched on grid columns, not on `tc` index: a row whose
+	// cells were pulled sideways by a gridSpan is not aligned with its neighbour.
+	const parsedRows: Cell[][] = rawRows.map((row) =>
+		row.cells.map((cell) => ({
+			blocks: cell.blocks,
+			wMm: 0,
+			shade: cell.shade,
+			colSpan: cell.colSpan,
+			rowSpan: 1,
+			skip: false
+		}))
+	);
+	for (let r = 0; r < rawRows.length; r += 1) {
+		for (let i = 0; i < rawRows[r].cells.length; i += 1) {
+			if (rawRows[r].cells[i].merge !== 'restart') continue;
+			const column = rawRows[r].starts[i];
+			let span = 1;
+			for (let rr = r + 1; rr < rawRows.length; rr += 1) {
+				const j = rawRows[rr].starts.indexOf(column);
+				if (j < 0 || rawRows[rr].cells[j].merge !== 'continue') break;
+				span += 1;
+				parsedRows[rr][j].skip = true;
 			}
+			parsedRows[r][i].rowSpan = span;
 		}
 	}
+	// A continue cell with no restart above it is malformed; leaving it unskipped
+	// keeps its text instead of silently dropping it.
 
 	// widths: grid (twips) scaled to the requested table width
 	const widths = colTwips.length
 		? colTwips.map((w) => w * TWIP_MM)
 		: [];
 	if (widths.length === 0) {
-		const n = Math.max(...parsedRows.map((row) => row.reduce((s, c) => s + (c.skip ? 0 : c.colSpan), 0)), 1);
+		const n = Math.max(
+			...rawRows.map((row) => row.cells.reduce((end, cell, i) => Math.max(end, row.starts[i] + cell.colSpan), 0)),
+			1
+		);
 		for (let i = 0; i < n; i += 1) widths.push(0);
 	}
 	const header = wKids(wKid(rowsRaw[0], 'trPr'), 'tblHeader').length > 0;
 
 	// attach widths to cells (expanding across colSpan); leave the exact
 	// total to the renderer, which scales to the content box.
-	for (const row of parsedRows) {
-		let idx = 0;
-		for (const cell of row) {
+	for (let r = 0; r < parsedRows.length; r += 1) {
+		for (let i = 0; i < parsedRows[r].length; i += 1) {
+			const cell = parsedRows[r][i];
 			if (cell.skip) continue;
 			let w = 0;
-			for (let k = 0; k < cell.colSpan; k += 1) w += widths[idx + k] ?? 0;
+			for (let k = 0; k < cell.colSpan; k += 1) w += widths[rawRows[r].starts[i] + k] ?? 0;
 			cell.wMm = w;
-			idx += cell.colSpan;
 		}
 	}
 
@@ -845,6 +881,78 @@ function loadFonts(ctx: ParseCtx): void {
 }
 
 /* ------------------------------------------------------------------ */
+/* test surface                                                        */
+/* ------------------------------------------------------------------ */
+
+type OutlineBlock =
+	| { kind: 'p'; text: string; links: string[] }
+	| { kind: 'img' }
+	| { kind: 'pagebreak' }
+	| { kind: 'table'; header: boolean; rows: OutlineCell[][] };
+
+interface OutlineCell {
+	text: string;
+	colSpan: number;
+	rowSpan: number;
+	skip: boolean;
+}
+
+function plainText(blocks: Block[]): string {
+	let text = '';
+	for (const block of blocks) {
+		if (block.kind === 'p') {
+			for (const atom of block.atoms) {
+				if (atom.kind === 'text') text += atom.text;
+				else if (atom.kind === 'tab') text += '\t';
+				else if (atom.kind === 'nl') text += '\n';
+			}
+		} else if (block.kind === 'table') {
+			for (const row of block.rows) text += row.map((cell) => plainText(cell.blocks)).join('\t') + '\n';
+		}
+	}
+	return text;
+}
+
+function outlineOf(block: Block): OutlineBlock {
+	if (block.kind === 'p') {
+		const links: string[] = [];
+		for (const atom of block.atoms) {
+			if (atom.kind === 'text' && atom.link) links.push(atom.link);
+		}
+		return { kind: 'p', text: plainText([block]), links };
+	}
+	if (block.kind === 'table') {
+		return {
+			kind: 'table',
+			header: block.header,
+			rows: block.rows.map((row) =>
+				row.map((cell) => ({
+					text: plainText(cell.blocks),
+					colSpan: cell.colSpan,
+					rowSpan: cell.rowSpan,
+					skip: cell.skip === true
+				}))
+			)
+		};
+	}
+	return { kind: block.kind };
+}
+
+/**
+ * The model is discarded once rendered, so merges, stray blank paragraphs and
+ * link targets are invisible in a finished PDF. The e2e suite opts in to a
+ * text-only projection (no images, no font bytes) to assert on them directly.
+ */
+function recordOutline(model: DocModel): void {
+	const scope = globalThis as typeof globalThis & {
+		__docxDebugModel?: boolean;
+		__docxOutline?: OutlineBlock[][];
+	};
+	if (!scope.__docxDebugModel) return;
+	scope.__docxOutline = model.sections.map((section) => section.blocks.map(outlineOf));
+}
+
+/* ------------------------------------------------------------------ */
 /* entry point                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -933,7 +1041,9 @@ export async function parseDocx(file: File): Promise<DocModel> {
 		throw new Error(`“${file.name}” appears to be empty — no text or images were found.`);
 	}
 
-	return { sections, fonts: ctx.fonts };
+	const model: DocModel = { sections, fonts: ctx.fonts };
+	recordOutline(model);
+	return model;
 }
 
 function resolveRelsWithFallback(zip: Record<string, Uint8Array>, path: string): Map<string, string> {
