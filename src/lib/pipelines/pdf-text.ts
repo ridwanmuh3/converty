@@ -1,4 +1,13 @@
 import { LIMITS } from '#lib/core/limits';
+import type { PDFPageProxy } from 'pdfjs-dist';
+
+/** The subset of pdf.js's font object that names the typeface, all off the public `commonObjs` store. */
+interface PdfFontName {
+	loadedName?: string;
+	extra?: { name?: string };
+	systemFontInfo?: { baseFontName?: string };
+	clearData?: () => void;
+}
 
 export interface PdfTextItem {
 	text: string;
@@ -7,6 +16,8 @@ export interface PdfTextItem {
 	width: number;
 	height: number;
 	fontHeight: number;
+	/** PostScript name of the loaded font, or pdf.js's own object id when it could not be resolved. */
+	fontName: string;
 }
 
 export interface PdfPageText {
@@ -29,6 +40,25 @@ async function loadPdfjs() {
 	return pdfjs;
 }
 
+/** PostScript name of the typeface behind each pdf.js font id, so bold/italic survive into the output. */
+async function resolveFontNames(page: PDFPageProxy, ids: string[], cache: Map<string, string>): Promise<void> {
+	const missing = ids.filter((id) => !cache.has(id));
+	if (!missing.length) return;
+	// pdf.js only ships the font objects to this thread while building the operator
+	// list, so resolve lazily: pages that reuse an already-named font cost nothing.
+	try {
+		await page.getOperatorList();
+	} catch {
+		// A page we cannot parse still yields text; those runs just have no name.
+	}
+	for (const id of ids) {
+		if (cache.has(id)) continue;
+		const font = page.commonObjs.has(id) ? (page.commonObjs.get(id) as PdfFontName | null) : null;
+		cache.set(id, font?.extra?.name ?? font?.systemFontInfo?.baseFontName ?? font?.loadedName ?? id);
+		font?.clearData?.();
+	}
+}
+
 export async function readPdfText(
 	file: File,
 	onProgress: (fraction: number) => void,
@@ -37,7 +67,13 @@ export async function readPdfText(
 	const pdfjs = await loadPdfjs();
 	const data = new Uint8Array(await file.arrayBuffer());
 
-	const loadingTask = pdfjs.getDocument({ data, useSystemFonts: true });
+	const loadingTask = pdfjs.getDocument({
+		data,
+		useSystemFonts: true,
+		// PostScript names live in the extra export payload, which pdf.js omits by
+		// default to save memory.
+		fontExtraProperties: true
+	});
 
 	let pdf;
 	try {
@@ -73,17 +109,25 @@ export async function readPdfText(
 			const content = await page.getTextContent();
 			const items: PdfTextItem[] = [];
 
+			// pdf.js keys each text item by an internal font id and exposes the
+			// resolved PostScript name through `styles`. That name is the only
+			// signal available for bold/italic, since no weight is reported.
+			const styles = content.styles as Record<string, { fontFamily?: string }> | undefined;
+
 			for (const item of content.items) {
 				if (!('str' in item) || !item.str) continue;
 				const [, , c, d, x, y] = item.transform;
 				const fontHeight = Math.hypot(c, d) || item.height || 10;
+				const fontKey = 'fontName' in item ? String((item as { fontName?: string }).fontName ?? '') : '';
+				const fontName = styles?.[fontKey]?.fontFamily ?? fontKey;
 				items.push({
 					text: item.str,
 					x,
 					y: viewport.height - y,
 					width: item.width,
 					height: item.height,
-					fontHeight
+					fontHeight,
+					fontName
 				});
 				charCount += item.str.length;
 			}
