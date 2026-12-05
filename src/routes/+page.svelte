@@ -28,24 +28,54 @@
 	});
 
 
-	const groups: { id: ToolCategory; label: string; blurb: string; tools: ToolDef[] }[] = [
+	/** A catalogue card that is a static page rather than a `TOOLS` entry. */
+	type ExtraPage = { slug: string; name: string; tagline: string; icon: IconName };
+
+	/**
+	 * The page editor is deliberately not a manifest tool: `TOOLS` drives the batch
+	 * shell, and arranging pages of one document is a different page shape. It is
+	 * still a destination, so the catalogue lists it with the documents.
+	 */
+	const extraPages: Record<ToolCategory, ExtraPage[]> = {
+		audio: [],
+		image: [],
+		document: [
+			{
+				slug: 'pdf-editor',
+				name: 'PDF page editor',
+				tagline: 'Drag, rotate, duplicate and delete pages, then save one PDF.',
+				icon: 'pdf'
+			}
+		]
+	};
+
+	const groups: {
+		id: ToolCategory;
+		label: string;
+		blurb: string;
+		tools: ToolDef[];
+		extra: ExtraPage[];
+	}[] = [
 		{
 			id: 'audio',
 			label: 'Audio',
 			blurb: 'MP3, WAV, MP4 and video audio',
-			tools: TOOLS.filter((tool) => tool.category === 'audio')
+			tools: TOOLS.filter((tool) => tool.category === 'audio'),
+			extra: extraPages.audio
 		},
 		{
 			id: 'image',
 			label: 'Images',
 			blurb: 'JPG, PNG, WebP, HEIC and PDF',
-			tools: TOOLS.filter((tool) => tool.category === 'image')
+			tools: TOOLS.filter((tool) => tool.category === 'image'),
+			extra: extraPages.image
 		},
 		{
 			id: 'document',
 			label: 'Documents',
 			blurb: 'Word, Excel and PDF',
-			tools: TOOLS.filter((tool) => tool.category === 'document')
+			tools: TOOLS.filter((tool) => tool.category === 'document'),
+			extra: extraPages.document
 		}
 	];
 
@@ -213,7 +243,7 @@
 
 		<div class="mt-8 space-y-10">
 			{#each groups as group}
-				{#if group.tools.length > 0}
+				{#if group.tools.length + group.extra.length > 0}
 					<section aria-labelledby="group-{group.id}">
 						<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
 							<h3 id="group-{group.id}" class="t-heading-md text-ink">{group.label}</h3>
@@ -243,6 +273,34 @@
 
 										<span class="t-body-sm mt-auto inline-flex items-center gap-1 font-semibold text-ink">
 											Open tool
+											<Icon name="arrow-right" size={16} />
+										</span>
+									</a>
+								</li>
+							{/each}
+
+							{#each group.extra as page}
+								<li>
+									<a
+										href={`${resolve('/')}${page.slug}`}
+										class="card flex h-full flex-col gap-4 p-6 transition hover:border-line-strong hover:shadow-[var(--shadow-2)]"
+									>
+										<div class="flex items-start justify-between gap-3">
+											<span
+												class="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-bone text-ink"
+											>
+												<Icon name={page.icon} size={21} />
+											</span>
+											<FidelityBadge fidelity="good" label="Pages copied" />
+										</div>
+
+										<div>
+											<h3 class="t-heading-md text-ink">{page.name}</h3>
+											<p class="t-body-md mt-1 text-body">{page.tagline}</p>
+										</div>
+
+										<span class="t-body-sm mt-auto inline-flex items-center gap-1 font-semibold text-ink">
+											Open editor
 											<Icon name="arrow-right" size={16} />
 										</span>
 									</a>

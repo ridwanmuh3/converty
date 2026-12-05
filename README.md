@@ -13,6 +13,7 @@ Fifteen file converters that run entirely in the browser. No upload endpoint, no
 | Image → PDF (PNG/JPEG/WebP/GIF/BMP) | `/image-to-pdf` | High — one PDF or one per image |
 | Merge PDF | `/merge-pdf` | Pages copied, bookmarks dropped |
 | Split PDF | `/split-pdf` | Pages extracted, metadata copied |
+| PDF page editor (reorder/rotate/delete/duplicate) | `/pdf-editor` | Pages copied, grid order kept |
 | Compress image | `/compress-image` | Re-encoded, dimensions optional |
 | PDF → JPG | `/pdf-to-jpg` | Rendered pages |
 | HEIC → JPG | `/heic-to-jpg` | Re-encoded JPEG |

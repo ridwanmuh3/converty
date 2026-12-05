@@ -26,6 +26,14 @@
 		const current = page.params.tool ? getTool(page.params.tool) : undefined;
 		if (current && toolAcceptsAll(current, files) && deliverFiles(files)) return;
 
+		// A page that is neither a converter nor home (the PDF editor) claims the drops
+		// it can act on. A mixed or unrelated drop keeps the universal path, so nothing
+		// is silently swallowed.
+		const isPdf = (file: File) => /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+		if (!current && !isHome(page.url.pathname) && files.every(isPdf) && deliverFiles(files)) {
+			return;
+		}
+
 		const analysis = await analyzeDrop(files);
 		if (analysis.groups.length === 1 && analysis.groups[0].choices.length === 1) {
 			await openInTool(analysis.groups[0].choices[0], analysis.groups[0].files, analysis.notices);
