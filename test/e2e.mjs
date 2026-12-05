@@ -213,6 +213,13 @@ async function pdfText(path) {
 	return text.replace(/\s+/g, ' ').trim();
 }
 
+/** Clockwise page rotation per page, read straight from the PDF's page objects. */
+async function pdfRotation(path) {
+	const { PDFDocument } = await import('pdf-lib');
+	const doc = await PDFDocument.load(new Uint8Array(await readFile(path)));
+	return doc.getPages().map((page) => page.getRotation().angle);
+}
+
 const server = await startServer(4173);
 const browser = await chromium.launch({
 	executablePath: CHROME,
@@ -1477,6 +1484,87 @@ const runOn = (pages, index, snippet) =>
 	await page.locator('button[data-convert]').first().click();
 	await page.getByText(/standard PDF fonts cannot draw/).waitFor({ timeout: 20_000 });
 	check('watermark: unsupported characters are refused in plain words', true);
+}
+
+/* ---------- 5a. PDF page editor ---------- */
+{
+	await page.goto(`${BASE}/pdf-editor`, { waitUntil: 'networkidle' });
+	await page.waitForSelector('h1');
+	await addFiles(join(FIXTURES, 'report.pdf'));
+	const grid = page.locator('ol[aria-label="Pages in output order"] li');
+	await grid.first().waitFor({ timeout: 30_000 });
+
+	check('editor: one card per source page', (await grid.count()) === 2, `${await grid.count()} cards`);
+
+	// Thumbnails are drawn on demand, one page at a time, from the opened document.
+	const thumb = page.locator('img[alt="Page 1 of the opened PDF"]');
+	await thumb.waitFor({ timeout: 20_000 });
+	const thumbUrl = await thumb.getAttribute('src');
+	check(
+		'editor: the grid renders a page thumbnail',
+		(thumbUrl ?? '').startsWith('blob:'),
+		(thumbUrl ?? '').slice(0, 12)
+	);
+
+	// Reorder with the keyboard path (the arrow buttons mirror the drag targets).
+	await page.getByRole('button', { name: 'Move page 2 earlier' }).click();
+	const order = () =>
+		page.evaluate(() =>
+			[...document.querySelectorAll('ol[aria-label="Pages in output order"] li')].map((item) =>
+				item.getAttribute('data-page')
+			)
+		);
+	const keyboardOrder = await order();
+	check('editor: reordering changes the output order', keyboardOrder.join(',') === '1,0', keyboardOrder.join(','));
+	await page.getByRole('button', { name: 'Move page 2 earlier' }).click();
+
+	// Dragging a card is the pointer equivalent of the arrow buttons.
+	await grid.nth(0).dragTo(grid.nth(1));
+	const dragged = await order();
+	check('editor: dragging a card reorders it', dragged.join(',') === '1,0', dragged.join(','));
+	await grid.nth(1).dragTo(grid.nth(0));
+
+	// Duplicating adds a second card for the same source page; deleting drops it again.
+	await page.getByRole('button', { name: 'Duplicate page 1' }).click();
+	const duplicated = await order();
+	check(
+		'editor: duplicating repeats a page in the grid',
+		duplicated.join(',') === '0,0,1',
+		duplicated.join(',')
+	);
+	await page.getByRole('button', { name: 'Delete page 2' }).click();
+
+	// Rotate the first page, delete the second, then save what is left in the grid.
+	await page.getByRole('button', { name: 'Rotate page 1 right' }).click();
+	await page.getByRole('button', { name: 'Delete page 2' }).click();
+	check('editor: deleting leaves one page', (await grid.count()) === 1, `${await grid.count()} cards`);
+	await page
+		.getByRole('button', { name: /^Restore \d+ removed pages?$/ })
+		.waitFor({ timeout: 5_000 });
+
+	await page.locator('button[data-save]').click();
+	const downloadButton = page.getByRole('button', { name: /^Download edited PDF$/ });
+	await downloadButton.waitFor({ timeout: 60_000 });
+
+	const downloadPromise = page.waitForEvent('download', { timeout: 30_000 });
+	await downloadButton.click();
+	const saved = await downloadPromise;
+	const target = join(OUT, `pdf-editor-${saved.suggestedFilename()}`);
+	await saved.saveAs(target);
+
+	check('editor: output is a PDF', (await signature(target, 5)) === '%PDF-', target);
+	const pages = await pdfDetail(target);
+	check(
+		'editor: rotate then delete produces the expected page count',
+		pages.length === 1,
+		`${pages.length} pages`
+	);
+	check(
+		'editor: keeps the first page in the grid',
+		(await pdfText(target)).includes('Quarterly report')
+	);
+	const angles = await pdfRotation(target);
+	check('editor: a rotation is present in the output', angles[0] === 90, JSON.stringify(angles));
 }
 
 /* ---------- 5b. Compress image ---------- */

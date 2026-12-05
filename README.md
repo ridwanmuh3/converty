@@ -1,6 +1,6 @@
 # Converty
 
-Eighteen file converters that run entirely in the browser. No upload endpoint, no accounts, no ads. Installable, and the tools you open keep working offline.
+Nineteen tools that run entirely in the browser. No upload endpoint, no accounts, no ads. Installable, and the tools you open keep working offline.
 
 | Tool | Route | Fidelity |
 |---|---|---|
@@ -16,6 +16,7 @@ Eighteen file converters that run entirely in the browser. No upload endpoint, n
 | Watermark PDF | `/watermark-pdf` | Text layer added, content untouched |
 | Page numbers | `/page-numbers-pdf` | Text layer added, content untouched |
 | Header and footer | `/header-footer-pdf` | Text layer added, content untouched |
+| PDF page editor (reorder/rotate/delete/duplicate) | `/pdf-editor` | Pages copied, grid order kept |
 | Compress image | `/compress-image` | Re-encoded, dimensions optional |
 | PDF → JPG | `/pdf-to-jpg` | Rendered pages |
 | HEIC → JPG | `/heic-to-jpg` | Blocked by the page's CSP — explains instead of converting |

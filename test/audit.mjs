@@ -282,6 +282,68 @@ for (const slug of [
 	await page.close();
 }
 
+// PDF editor with a loaded document, on the smallest viewport.
+{
+	const { PDFDocument } = await import('pdf-lib');
+	const doc = await PDFDocument.create();
+	for (let index = 0; index < 3; index += 1) {
+		const sheet = doc.addPage([420, 594]);
+		sheet.drawText(`Page ${index + 1}`, { x: 40, y: 500, size: 24 });
+	}
+	const pdf = Buffer.from(await doc.save());
+
+	const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+	await page.goto(`${BASE}/pdf-editor/`, { waitUntil: 'networkidle' });
+	await page.setInputFiles('input[type=file]', [{ name: 'pages.pdf', mimeType: 'application/pdf', buffer: pdf }]);
+	await page.waitForSelector('ol[aria-label="Pages in output order"] li', { timeout: 30_000 });
+	// Thumbnails render one page at a time in the viewport; let the first ones land.
+	await page.waitForTimeout(1_500);
+
+	const state = await page.evaluate(() => {
+		const buttons = [...document.querySelectorAll('button')]
+			.map((element) => {
+				const rect = element.getBoundingClientRect();
+				return {
+					height: Math.round(rect.height),
+					width: Math.round(rect.width),
+					text: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 24)
+				};
+			})
+			.filter((button) => button.width > 0 && button.height > 0);
+		return {
+			overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			buttons,
+			cards: document.querySelectorAll('ol[aria-label="Pages in output order"] li').length,
+			imagesWithoutAlt: [...document.querySelectorAll('img')].filter((image) => !image.alt).length
+		};
+	});
+	check('editor/mobile: one card per page', state.cards === 3, String(state.cards));
+	check('editor/mobile: no horizontal overflow', state.overflow <= 1, `${state.overflow}px`);
+	check(
+		'editor/mobile: all buttons ≥ 44px',
+		state.buttons.every((button) => button.height >= 44 && button.width >= 44),
+		JSON.stringify(state.buttons.filter((button) => button.height < 44 || button.width < 44))
+	);
+	check('editor/mobile: every image has alt text', state.imagesWithoutAlt === 0, String(state.imagesWithoutAlt));
+
+	const editorIssues = await contrastIssues(page, 'main, footer, header');
+	check(
+		'editor/mobile: every text style meets AA contrast',
+		editorIssues.length === 0,
+		editorIssues.slice(0, 6).join(' | ')
+	);
+
+	await page.getByRole('button', { name: /Switch to dark mode/ }).click();
+	await page.waitForTimeout(400);
+	const editorDarkIssues = await contrastIssues(page, 'main, footer, header');
+	check(
+		'editor/mobile: dark mode text meets AA contrast',
+		editorDarkIssues.length === 0,
+		editorDarkIssues.slice(0, 6).join(' | ')
+	);
+	await page.close();
+}
+
 // ---------- Lighthouse-style page performance & SEO ----------
 const SITE_ORIGIN = 'https://ridwanmuh3.github.io';
 const BASE_DIR = (process.env.BASE_PATH ?? '/converty').replace(/\/+$/, '');
@@ -301,6 +363,7 @@ const SEO_PATHS = [
 	'watermark-pdf/',
 	'page-numbers-pdf/',
 	'header-footer-pdf/',
+	'pdf-editor/',
 	'compress-image/',
 	'mp3-converter/',
 	'mp4-to-mp3/',
