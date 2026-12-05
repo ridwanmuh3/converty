@@ -943,6 +943,205 @@ async function convertCombined(slug, files, countLabel, optionValues = {}) {
 	check('scan: no download offered', (await page.locator('button[aria-label^="Download "]').count()) === 0);
 }
 
+/* ---------- 9b. Nav tool switcher ---------- */
+{
+	await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+	const cataloguePaths = await page.evaluate(() =>
+		[...document.querySelectorAll('#tools a[href]')].map((element) =>
+			new URL(element.href).pathname.replace(/\/+$/, '')
+		)
+	);
+
+	await page.goto(`${BASE}/audio-converter`, { waitUntil: 'networkidle' });
+	const trigger = page.getByRole('button', { name: 'All tools' });
+	const panel = page.locator('#tool-switcher-panel');
+	check('switcher: the nav offers a tool switcher', await trigger.isVisible());
+	check(
+		'switcher: starts closed',
+		(await trigger.getAttribute('aria-expanded')) === 'false' && (await panel.count()) === 0
+	);
+
+	await trigger.click();
+	await panel.waitFor({ state: 'visible' });
+	check('switcher: opens and reports expanded', (await trigger.getAttribute('aria-expanded')) === 'true');
+	check(
+		'switcher: the filter field takes focus',
+		await page.evaluate(() => document.activeElement?.id === 'tool-switcher-input')
+	);
+
+	const optionPaths = await page.evaluate(() =>
+		[...document.querySelectorAll('#tool-switcher-listbox [role="option"]')].map((element) =>
+			new URL(element.getAttribute('href'), location.origin).pathname.replace(/\/+$/, '')
+		)
+	);
+	check(
+		'switcher: lists every catalogue tool',
+		cataloguePaths.length > 0 && cataloguePaths.every((path) => optionPaths.includes(path)),
+		`${optionPaths.length} options / ${cataloguePaths.length} catalogue links`
+	);
+	const groupLabels = await page.evaluate(() =>
+		[...document.querySelectorAll('#tool-switcher-listbox [role="group"]')].map((element) =>
+			element.getAttribute('aria-label')
+		)
+	);
+	check(
+		'switcher: groups tools by category',
+		groupLabels.join(',') === 'Audio,Images,Documents',
+		groupLabels.join(',')
+	);
+	check(
+		'switcher: includes the non-manifest PDF editor route',
+		optionPaths.some((path) => path.endsWith('/pdf-editor')),
+		optionPaths.filter((path) => path.includes('editor')).join(',')
+	);
+	check(
+		'switcher: adds no competing heading',
+		await page.evaluate(
+			() => document.querySelectorAll('#tool-switcher-panel h1, #tool-switcher-panel h2').length === 0
+		)
+	);
+
+	// Click-outside closes. A point below the panel is always outside it.
+	await page.mouse.click(20, 700);
+	await page.waitForFunction(() => !document.querySelector('#tool-switcher-panel'));
+	check('switcher: click-outside closes it', (await panel.count()) === 0);
+
+	// Tab must not leave focus on an option that is no longer visible.
+	await trigger.click();
+	await panel.waitFor({ state: 'visible' });
+	await page.keyboard.press('Tab');
+	await page.waitForFunction(() => !document.querySelector('#tool-switcher-panel'));
+	check(
+		'switcher: Tab closes it and parks focus on the trigger',
+		await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'All tools')
+	);
+
+	// Type-to-filter, then pick a different tool with the mouse.
+	await trigger.click();
+	await panel.waitFor({ state: 'visible' });
+	await page.getByRole('combobox', { name: 'Search tools' }).fill('heic');
+	const filtered = await page.evaluate(() =>
+		[...document.querySelectorAll('#tool-switcher-listbox [role="option"]')].map((element) =>
+			new URL(element.getAttribute('href'), location.origin).pathname
+		)
+	);
+	// "heic" is an input extension of both the HEIC tool and the general image
+	// converter, so both survive the filter; nothing unrelated may.
+	check(
+		'switcher: typing an extension narrows the list',
+		filtered.length > 0 &&
+			filtered.length < optionPaths.length &&
+			filtered.some((path) => path.endsWith('/heic-to-jpg')) &&
+			!filtered.some((path) => /audio|mp3|pdf|word|excel/.test(path)),
+		filtered.join(', ')
+	);
+	await page.getByRole('option', { name: /HEIC to JPG/ }).click();
+	await page.waitForURL(/\/heic-to-jpg\/?$/, { timeout: 10_000 });
+	check('switcher: picking a tool navigates to it', page.url().includes('/heic-to-jpg'), page.url());
+	await page.waitForSelector('h1');
+	check('switcher: the panel closes after navigating', (await panel.count()) === 0);
+
+	// A format word that several tools accept keeps them all.
+	await page.getByRole('button', { name: 'All tools' }).click();
+	await panel.waitFor({ state: 'visible' });
+	await page.getByRole('combobox', { name: 'Search tools' }).fill('pdf');
+	const pdfOptions = await page.locator('#tool-switcher-listbox [role="option"]').count();
+	check('switcher: a shared extension matches every tool', pdfOptions >= 3, String(pdfOptions));
+
+	// Escape closes and restores focus to the trigger.
+	await page.keyboard.press('Escape');
+	await page.waitForFunction(() => !document.querySelector('#tool-switcher-panel'));
+	check('switcher: Escape closes it', (await panel.count()) === 0);
+	await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'All tools');
+	check(
+		'switcher: Escape returns focus to the trigger',
+		await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'All tools')
+	);
+
+	// Keyboard only: open with Enter, move with arrows, commit with Enter.
+	await page.getByRole('button', { name: 'All tools' }).focus();
+	await page.keyboard.press('Enter');
+	await panel.waitFor({ state: 'visible' });
+	check(
+		'switcher: Enter on the trigger opens the panel',
+		await page.evaluate(() => document.activeElement?.id === 'tool-switcher-input')
+	);
+	const toolSlugs = await page.evaluate(() =>
+		[...document.querySelectorAll('#tool-switcher-listbox [role="option"]')].map((element) =>
+			(element.getAttribute('id') ?? '').replace('tool-switcher-option-', '')
+		)
+	);
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('ArrowDown');
+	const activeId = await page.getAttribute('#tool-switcher-input', 'aria-activedescendant');
+	const expectedSlug = toolSlugs[2];
+	check(
+		'switcher: arrows move the active option',
+		activeId === `tool-switcher-option-${expectedSlug}`,
+		`${activeId ?? '(none)'} vs ${expectedSlug}`
+	);
+	check(
+		'switcher: the active option is marked selected',
+		await page.evaluate((id) => document.getElementById(id)?.getAttribute('aria-selected') === 'true', activeId)
+	);
+	await page.keyboard.press('ArrowUp');
+	check(
+		'switcher: ArrowUp walks back',
+		(await page.getAttribute('#tool-switcher-input', 'aria-activedescendant')) ===
+			`tool-switcher-option-${toolSlugs[1]}`
+	);
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Enter');
+	await page.waitForURL(new RegExp(`/${expectedSlug}/?$`), { timeout: 10_000 });
+	check('switcher: Enter opens the active tool', page.url().includes(expectedSlug), page.url());
+
+	// Escape from the trigger reopens the page, not the panel.
+	check('switcher: keyboard navigation leaves no panel behind', (await panel.count()) === 0);
+}
+
+/* ---------- 9c. Switcher on the smallest viewport ---------- */
+{
+	const mobile = await context.newPage();
+	await mobile.setViewportSize({ width: 375, height: 812 });
+	await mobile.goto(`${BASE}/pdf-to-jpg`, { waitUntil: 'networkidle' });
+	await mobile.getByRole('button', { name: 'All tools' }).click();
+	await mobile.waitForSelector('#tool-switcher-panel');
+	const mobileState = await mobile.evaluate(() => {
+		const trigger = document.querySelector('button[aria-label="All tools"]');
+		const options = [...document.querySelectorAll('#tool-switcher-listbox [role="option"]')];
+		return {
+			overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			triggerHeight: Math.round(trigger.getBoundingClientRect().height),
+			shortestOption: Math.min(...options.map((option) => Math.round(option.getBoundingClientRect().height))),
+			panelRight: Math.round(
+				document.querySelector('#tool-switcher-panel').getBoundingClientRect().right
+			)
+		};
+	});
+	check('switcher/mobile: no horizontal overflow when open', mobileState.overflow <= 1, `${mobileState.overflow}px`);
+	check('switcher/mobile: panel stays inside 375px', mobileState.panelRight <= 375, `${mobileState.panelRight}px`);
+	check('switcher/mobile: trigger is a 44px target', mobileState.triggerHeight >= 44, `${mobileState.triggerHeight}px`);
+	check(
+		'switcher/mobile: every option is a 44px target',
+		mobileState.shortestOption >= 44,
+		`${mobileState.shortestOption}px`
+	);
+
+	await mobile.keyboard.press('Escape');
+	await mobile.waitForFunction(() => !document.querySelector('#tool-switcher-panel'));
+	check('switcher/mobile: Escape closes the panel', true);
+
+	// The same switcher is reachable from the home page, where the nav links show.
+	await mobile.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+	await mobile.getByRole('button', { name: 'All tools' }).click();
+	await mobile.waitForSelector('#tool-switcher-panel');
+	await mobile.getByRole('combobox', { name: 'Search tools' }).fill('word');
+	await mobile.getByRole('option', { name: /Word to PDF/ }).click();
+	await mobile.waitForURL(/\/word-to-pdf\/?$/, { timeout: 10_000 });
+	check('switcher/mobile: filters and navigates from the home page', mobile.url().includes('/word-to-pdf'));
+	await mobile.close();
+}
+
 /* ---------- 10. Theme toggle + dark mode parity ---------- */
 {
 	await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });

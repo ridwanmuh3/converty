@@ -21,4 +21,5 @@ export type IconName =
 	| 'moon'
 	| 'spark'
 	| 'file'
-	| 'trash';
+	| 'trash'
+	| 'grid';
