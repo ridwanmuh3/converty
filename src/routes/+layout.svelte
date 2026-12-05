@@ -10,6 +10,12 @@
 	import { analyzeDrop, openInTool, toolAcceptsAll } from '#lib/core/route-files';
 	import { getTool } from '#lib/tools';
 
+	/*
+	 * A dynamic route keeps its component instance when only the parameter
+	 * changes, so tool-to-tool navigation (the switcher, a chained result) reused
+	 * the previous page's queue and never consumed the handoff. The layout keys
+	 * the shell on the path so every destination mounts, as a fresh load does.
+	 */
 	let { children } = $props();
 
 	const homePath = resolve('/');
@@ -49,4 +55,6 @@
 <GlobalDropOverlay ondropfiles={handleDrop} />
 <PwaStatus />
 
-{@render children()}
+{#key page.url.pathname}
+	{@render children()}
+{/key}

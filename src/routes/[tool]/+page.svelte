@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import Footer from '#lib/components/Footer.svelte';
 	import DropZone from '#lib/components/DropZone.svelte';
 	import FailureCard from '#lib/components/FailureCard.svelte';
@@ -10,6 +10,16 @@
 	import Nav from '#lib/components/Nav.svelte';
 	import NoticeList from '#lib/components/NoticeList.svelte';
 	import OptionsPanel from '#lib/components/OptionsPanel.svelte';
+	import OutputChooser from '#lib/components/OutputChooser.svelte';
+	import {
+		chain,
+		chainGroup,
+		chainTargetFor,
+		claimChain,
+		openChain,
+		releaseChain,
+		type ChainTarget
+	} from '#lib/core/chain.svelte';
 	import { downloadBlob } from '#lib/core/download';
 	import { formatBytes } from '#lib/core/format';
 	import {
@@ -31,7 +41,7 @@
 	import { SITE_ORIGIN } from '#lib/core/site';
 	import type { ConvertOptions } from '#lib/core/types';
 	import { loadConverter, WORKER_SLUGS } from '#lib/pipelines';
-	import { relatedTools, type ToolDef } from '#lib/tools';
+	import type { OutputChoice, ToolDef } from '#lib/tools';
 	import { createWorkerConverter } from '#lib/workers/client';
 
 	let { data }: { data: { tool: ToolDef; allTools?: ToolDef[] } } = $props();
@@ -203,6 +213,50 @@
 
 	function downloadCombined() {
 		if (queue.combined) downloadBlob(queue.combined.blob, queue.combined.name);
+	}
+
+	/**
+	 * The merged file is a result like any other row, so it chains the same way.
+	 * It has no job id, so it claims the chain slot with a fixed sentinel that no
+	 * generated `job-*` id can collide with.
+	 */
+	const COMBINED_CHAIN_ID = 'combined';
+	let combinedTarget = $state<ChainTarget | null>(null);
+	let combinedContinueButton = $state<HTMLButtonElement | null>(null);
+	const combinedChooserOpen = $derived(chain.row === COMBINED_CHAIN_ID && combinedTarget !== null);
+
+	$effect(() => {
+		const combined = queue.combined;
+		combinedTarget = null;
+		if (!combined) {
+			// A re-run drops the merged file; its open chooser must not outlive it.
+			if (untrack(() => chain.row) === COMBINED_CHAIN_ID) releaseChain();
+			return;
+		}
+
+		let current = true;
+		chainTargetFor(combined.blob, combined.name)
+			.then((target) => {
+				if (current) combinedTarget = target;
+			})
+			.catch(() => {
+				if (current) combinedTarget = null;
+			});
+		return () => {
+			current = false;
+		};
+	});
+
+	async function chooseCombined(choice: OutputChoice) {
+		const target = combinedTarget;
+		if (!target) return;
+		await openChain(COMBINED_CHAIN_ID, choice, target.file);
+	}
+
+	async function cancelCombinedChain() {
+		releaseChain();
+		await tick();
+		combinedContinueButton?.focus();
 	}
 
 	async function downloadZip() {
@@ -508,10 +562,35 @@
 					<p class="t-body-sm mt-0.5 text-mute">
 						{formatBytes(queue.combined.blob.size)} · saved locally, not uploaded
 					</p>
-					<button type="button" class="btn btn-primary btn-sm mt-3" onclick={downloadCombined}>
-						<Icon name="download" size={16} />
-						Download {queue.combined.name}
-					</button>
+					<div class="mt-3 flex flex-wrap items-center gap-2">
+						<button type="button" class="btn btn-primary btn-sm" onclick={downloadCombined}>
+							<Icon name="download" size={16} />
+							Download {queue.combined.name}
+						</button>
+						{#if combinedTarget && !queue.running}
+							<button
+								type="button"
+								class="btn btn-ghost btn-sm"
+								bind:this={combinedContinueButton}
+								aria-expanded={combinedChooserOpen}
+								onclick={() =>
+									combinedChooserOpen ? releaseChain() : claimChain(COMBINED_CHAIN_ID)}
+								aria-label="Continue with {queue.combined.name} in another tool"
+							>
+								<Icon name="arrow-right" size={16} />
+								<span>Continue with this file</span>
+							</button>
+						{/if}
+					</div>
+					{#if combinedChooserOpen && combinedTarget}
+						<div class="mt-3">
+							<OutputChooser
+								groups={[chainGroup(combinedTarget)]}
+								onselect={(_, choice) => chooseCombined(choice)}
+								oncancel={cancelCombinedChain}
+							/>
+						</div>
+					{/if}
 				</div>
 			{/if}
 

@@ -1361,6 +1361,142 @@ const runOn = (pages, index, snippet) =>
 		pages.length > 0 && entries[pages[0]][0] === 0xff && entries[pages[0]][1] === 0xd8,
 		pages[0]
 	);
+
+	// The multi-page output is a ZIP, which no tool can consume: no next step.
+	await page.waitForTimeout(500);
+	check(
+		'chain: a ZIP result offers no Continue',
+		(await page.getByRole('button', { name: /^Continue with / }).count()) === 0,
+		`${await page.getByRole('button', { name: /^Continue with / }).count()} buttons`
+	);
+}
+
+/* ---------- 5d. Result chaining ---------- */
+{
+	// `goto` is client-side, so the URL flips before the new page has rendered;
+	// waiting on the heading is what proves the destination actually mounted.
+	const pathEndsWith = async (slug, heading) => {
+		await page.waitForFunction((value) => location.pathname.replace(/\/$/, '').endsWith(value), slug, {
+			timeout: 15_000
+		});
+		await page.waitForFunction(
+			(name) => document.querySelector('h1')?.textContent?.trim() === name,
+			heading,
+			{ timeout: 15_000 }
+		);
+	};
+
+	const file = await convert('word-to-pdf', join(FIXTURES, 'letter.docx'), '1 file');
+	check('chain: the finished result is a PDF', (await signature(file, 5)) === '%PDF-', file);
+
+	const continueButton = page.getByRole('button', {
+		name: /^Continue with .+ in another tool$/
+	});
+	await continueButton.first().waitFor({ state: 'visible', timeout: 15_000 });
+	check(
+		'chain: a finished PDF offers Continue',
+		(await continueButton.count()) === 1,
+		`${await continueButton.count()} buttons`
+	);
+
+	await continueButton.first().click();
+	await page.getByRole('dialog').waitFor({ timeout: 15_000 });
+	check(
+		'chain: a finished PDF offers DOCX and JPG',
+		(await page.getByRole('button', { name: /Convert to DOCX/ }).count()) === 1 &&
+			(await page.getByRole('button', { name: /Convert to JPG/ }).count()) === 1
+	);
+	check(
+		'chain: one result never offers a merge that cannot run',
+		(await page.getByRole('button', { name: /Convert to PDF/ }).count()) === 0
+	);
+
+	await page.keyboard.press('Escape');
+	await page.waitForFunction(() => !document.querySelector('[role=dialog]'));
+	check('chain: Escape closes the chooser', true);
+	check(
+		'chain: Escape returns focus to the Continue button',
+		await page.evaluate(() =>
+			Boolean(document.activeElement?.getAttribute('aria-label')?.startsWith('Continue with'))
+		)
+	);
+
+	// Picking a target hands the result over: it arrives already queued.
+	await continueButton.first().click();
+	await page.getByRole('dialog').waitFor({ timeout: 15_000 });
+	await page.getByRole('button', { name: /Convert to JPG/ }).click();
+	await pathEndsWith('/pdf-to-jpg', 'PDF to JPG');
+	await page.locator('section ul > li').first().waitFor({ timeout: 15_000 });
+	check('chain: choosing a target opens that tool', page.url().includes('/pdf-to-jpg'), page.url());
+	check(
+		'chain: the chained file arrives already queued',
+		(await page.locator('section ul > li').count()) === 1,
+		`${await page.locator('section ul > li').count()} files`
+	);
+	check(
+		'chain: the queued file keeps the result name',
+		(await page.locator('section ul > li').first().innerText()).includes('letter.pdf')
+	);
+	check(
+		'chain: chaining never auto-starts a conversion',
+		(await page.locator('.alert-success').count()) === 0 &&
+			(await page.getByRole('button', { name: /^Convert 1 file/ }).count()) === 1
+	);
+}
+
+/* ---------- 5e. Chaining from a combined result card ---------- */
+{
+	const file = await convertCombined(
+		'merge-pdf',
+		[join(FIXTURES, 'report.pdf'), join(FIXTURES, 'scan.pdf')],
+		'2 files'
+	);
+	check('chain/combined: the merge produced a PDF', (await signature(file, 5)) === '%PDF-', file);
+
+	const mergedContinue = page.getByRole('button', {
+		name: /^Continue with merged-.+\.pdf in another tool$/
+	});
+	await mergedContinue.waitFor({ state: 'visible', timeout: 15_000 });
+	check(
+		'chain/combined: the merged PDF offers Continue',
+		(await mergedContinue.count()) === 1,
+		`${await mergedContinue.count()} buttons`
+	);
+
+	// The row chooser and the combined card share one slot, never two dialogs.
+	await page.getByRole('button', { name: /^Continue with report\.pdf in another tool$/ }).click();
+	await page.getByRole('dialog').waitFor({ timeout: 15_000 });
+	check('chain/combined: a row result chains too', true);
+	await mergedContinue.click();
+	check(
+		'chain/combined: only one chooser is ever open',
+		(await page.getByRole('dialog').count()) === 1,
+		`${await page.getByRole('dialog').count()} dialogs`
+	);
+	check(
+		'chain/combined: the merged PDF offers DOCX and JPG',
+		(await page.getByRole('button', { name: /Convert to DOCX/ }).count()) === 1 &&
+			(await page.getByRole('button', { name: /Convert to JPG/ }).count()) === 1
+	);
+
+	await page.getByRole('button', { name: /Convert to DOCX/ }).click();
+	await page.waitForFunction(
+		() => location.pathname.replace(/\/$/, '').endsWith('/pdf-to-word'),
+		null,
+		{ timeout: 15_000 }
+	);
+	await page.waitForFunction(
+		() => document.querySelector('h1')?.textContent?.trim() === 'PDF to Word',
+		null,
+		{ timeout: 15_000 }
+	);
+	await page.locator('section ul > li').first().waitFor({ timeout: 15_000 });
+	check(
+		'chain/combined: the merged PDF lands queued in the chosen tool',
+		page.url().includes('/pdf-to-word') &&
+			(await page.locator('section ul > li').count()) === 1,
+		`${page.url()} with ${await page.locator('section ul > li').count()} file(s)`
+	);
 }
 
 /* ---------- 5b. Audio routes ---------- */
