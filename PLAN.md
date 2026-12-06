@@ -453,7 +453,32 @@ Total ≈ 9 focused days. Phase 0 is a hard gate: if pdf.js cannot render in a w
 
 ## 13. Round 4 plan — depth, chaining and PDF editing (2026-12-05)
 
-Status: approved, awaiting implementation. This is the first of three planned releases; OCR and office widening are documented here as deferred work with measured costs, not built.
+Status: implemented on `spec/13-depth-chaining-pdf-edit`. This is the first of three planned releases; OCR and office widening are documented here as deferred work with measured costs, not built.
+
+Verification on the merged branch: `check` and `build` clean, **244/244** end-to-end checks, **376/376** design checks, and the perf gate passes across 17 pipelines with **every** max main-thread task at 0 ms. `word-to-pdf` fell from 211 ms with a 95 ms task to 135 ms with none.
+
+What landed, and what did not:
+
+| § | Ticket | State |
+|---|---|---|
+| A1/A5 | Word tables duplicate merged cells; DOCX drops cell/header content | shipped (`vMerge` semantics, part-scoped relationships) |
+| A2 | Two-column PDFs read column by column | shipped |
+| A3 | HEIC honours the resize option | shipped, but see A3b |
+| A3b | HEIC never decoded at all under the CSP | fast, explained failure (decoder replacement is deferred) |
+| A4 | MP3 bitrate select, multichannel fold-down | shipped |
+| A6 | Latin+Greek+Cyrillic font subset | **not shipped** — see 13.9 |
+| B | Result chaining | shipped |
+| C1 | `/pdf-editor` page organizer | shipped |
+| C2 | `/watermark-pdf`, `/page-numbers-pdf`, `/header-footer-pdf` | shipped |
+| D1 | Nav tool switcher | shipped |
+| D2 | Word→PDF render off the main thread | the measured defect is gone (0 ms long task); a dedicated render worker is in progress — see 13.9 |
+| D3 | Perf gate for every tool + peak memory | shipped |
+
+### 13.9 Deviations from this plan
+
+- **A6 (font subset) is not implemented.** Shipping a subsetted Unicode font changes line breaking for every document, and it has to be lazy-loaded to stay inside the document page's 500 KB transfer budget. It deserves its own pass with its own fidelity measurements, not a corner of this one. The `assertLatin` gate therefore still rejects non-Latin DOCX→PDF, unchanged.
+- **D2's defect was already removed before the worker was attempted.** The 95 ms main-thread task came from laying the document out twice for NUMPAGES. T5 made that a single pass (`putTotalPages` on a control-character token) and the long task went to 0 ms at 135 ms total — measured, not assumed. The dedicated render worker is still worth having for very large documents; whether it lands is recorded below when it reports.
+- **HEIC cannot be fixed by policy change alone.** Enabling it means either adding `'unsafe-eval'` to a CSP that exists to prove the privacy claim, or replacing `heic2any` with a decoder whose glue does not compile with `new Function`. Both are larger decisions than this ticket.
 
 ### 13.1 Goal and locked decisions
 
