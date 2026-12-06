@@ -1,20 +1,21 @@
 {
-  "calibration_ms": 159,
+  "calibration_ms": 156,
+  "memory_sampler": "peak-50ms",
   "pipelines": {
     "audio-converter": {
       "label": "Audio (WAV→MP3)",
       "fixture": "tone.wav",
-      "p50_ms": 252,
-      "p95_ms": 263,
+      "p50_ms": 235,
+      "p95_ms": 307,
       "max_long_task_ms": 0,
       "long_tasks_count_p50": 0,
-      "peak_memory_mb": 8
+      "peak_memory_mb": 9
     },
     "image-converter": {
       "label": "Image (JPG→WebP)",
       "fixture": "photo.jpg",
-      "p50_ms": 253,
-      "p95_ms": 259,
+      "p50_ms": 250,
+      "p95_ms": 283,
       "max_long_task_ms": 0,
       "long_tasks_count_p50": 0,
       "peak_memory_mb": 8
@@ -22,17 +23,17 @@
     "word-to-pdf": {
       "label": "Word→PDF",
       "fixture": "letter.docx",
-      "p50_ms": 171,
-      "p95_ms": 179,
+      "p50_ms": 135,
+      "p95_ms": 168,
       "max_long_task_ms": 0,
       "long_tasks_count_p50": 0,
-      "peak_memory_mb": 12
+      "peak_memory_mb": 13
     },
     "excel-to-pdf": {
       "label": "Excel→PDF",
       "fixture": "data.xlsx",
-      "p50_ms": 355,
-      "p95_ms": 366,
+      "p50_ms": 340,
+      "p95_ms": 342,
       "max_long_task_ms": 0,
       "long_tasks_count_p50": 0,
       "peak_memory_mb": 8
@@ -40,8 +41,8 @@
     "pdf-to-word": {
       "label": "PDF→Word",
       "fixture": "report.pdf",
-      "p50_ms": 888,
-      "p95_ms": 893,
+      "p50_ms": 846,
+      "p95_ms": 865,
       "max_long_task_ms": 0,
       "long_tasks_count_p50": 0,
       "peak_memory_mb": 8
@@ -49,7 +50,7 @@
     "jpg-to-pdf": {
       "label": "JPG→PDF",
       "fixture": "photo.jpg",
-      "p50_ms": 254,
+      "p50_ms": 233,
       "p95_ms": 254,
       "max_long_task_ms": 0,
       "long_tasks_count_p50": 0,
@@ -58,8 +59,8 @@
     "pdf-to-jpg": {
       "label": "PDF→JPG",
       "fixture": "report.pdf",
-      "p50_ms": 851,
-      "p95_ms": 881,
+      "p50_ms": 322,
+      "p95_ms": 332,
       "max_long_task_ms": 0,
       "long_tasks_count_p50": 0,
       "peak_memory_mb": 8
@@ -67,11 +68,92 @@
     "mp4-to-mp3": {
       "label": "MP4→MP3",
       "fixture": "clip.mp4",
-      "p50_ms": 864,
-      "p95_ms": 886,
+      "p50_ms": 355,
+      "p95_ms": 935,
+      "max_long_task_ms": 0,
+      "long_tasks_count_p50": 0,
+      "peak_memory_mb": 10
+    },
+    "mp3-converter": {
+      "label": "MP3 converter",
+      "fixture": "tone.wav",
+      "p50_ms": 223,
+      "p95_ms": 233,
+      "max_long_task_ms": 0,
+      "long_tasks_count_p50": 0,
+      "peak_memory_mb": 8
+    },
+    "video-to-mp3": {
+      "label": "Video→MP3",
+      "fixture": "clip.mp4",
+      "p50_ms": 343,
+      "p95_ms": 904,
       "max_long_task_ms": 0,
       "long_tasks_count_p50": 0,
       "peak_memory_mb": 9
+    },
+    "compress-image": {
+      "label": "Compress image",
+      "fixture": "noisy.jpg",
+      "p50_ms": 119,
+      "p95_ms": 123,
+      "max_long_task_ms": 0,
+      "long_tasks_count_p50": 0,
+      "peak_memory_mb": 9
+    },
+    "split-pdf": {
+      "label": "Split PDF",
+      "fixture": "report.pdf",
+      "p50_ms": 237,
+      "p95_ms": 244,
+      "max_long_task_ms": 0,
+      "long_tasks_count_p50": 0,
+      "peak_memory_mb": 8
+    },
+    "merge-pdf": {
+      "label": "Merge PDF",
+      "fixture": "report.pdf",
+      "p50_ms": 211,
+      "p95_ms": 238,
+      "max_long_task_ms": 0,
+      "long_tasks_count_p50": 0,
+      "peak_memory_mb": 13
+    },
+    "watermark-pdf": {
+      "label": "Watermark PDF",
+      "fixture": "report.pdf",
+      "p50_ms": 345,
+      "p95_ms": 1002,
+      "max_long_task_ms": 0,
+      "long_tasks_count_p50": 0,
+      "peak_memory_mb": 9
+    },
+    "page-numbers-pdf": {
+      "label": "Page numbers PDF",
+      "fixture": "report.pdf",
+      "p50_ms": 239,
+      "p95_ms": 299,
+      "max_long_task_ms": 0,
+      "long_tasks_count_p50": 0,
+      "peak_memory_mb": 8
+    },
+    "header-footer-pdf": {
+      "label": "Header/footer PDF",
+      "fixture": "report.pdf",
+      "p50_ms": 240,
+      "p95_ms": 251,
+      "max_long_task_ms": 0,
+      "long_tasks_count_p50": 0,
+      "peak_memory_mb": 8
+    },
+    "image-to-pdf": {
+      "label": "Image→PDF",
+      "fixture": "pixel.png",
+      "p50_ms": 229,
+      "p95_ms": 233,
+      "max_long_task_ms": 0,
+      "long_tasks_count_p50": 0,
+      "peak_memory_mb": 13
     }
   }
 }
