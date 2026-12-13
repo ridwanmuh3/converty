@@ -1,19 +1,19 @@
 # Converty — Client-Side File Conversion Engine
 
-Oct 15, 2026[View project](https://github.com/ridwanmuh3/converty)
+Dec 13, 2026[View project](https://github.com/ridwanmuh3/converty)
 
-Fifteen file conversion tools running 100% inside the browser: zero server uploads, zero accounts, isolated Web Workers, strict Content Security Policy enforcement, and full offline PWA functionality.
+Nineteen file tools running 100% inside the browser: zero server uploads, zero accounts, isolated Web Workers, strict Content Security Policy enforcement, and full offline PWA functionality.
 
 **Type**
 : Project
 
 **Timeline**
-: Sep 2026 – Oct 2026
+: Sep 2026 – Dec 2026
 
 **Stack**
 : SvelteKit 3 · Svelte 5 · TypeScript · Tailwind CSS 4 · Web Workers · WebCodecs · pdf.js · pdf-lib
 
-> Fifteen file conversion tools running 100% inside the browser: zero server uploads, zero accounts, isolated Web Workers, strict Content Security Policy enforcement, and full offline PWA functionality.
+> Nineteen file tools running 100% inside the browser: zero server uploads, zero accounts, isolated Web Workers, strict Content Security Policy enforcement, and full offline PWA functionality.
 
 |  |  |
 | --- | --- |
@@ -29,7 +29,7 @@ Fifteen file conversion tools running 100% inside the browser: zero server uploa
 
 Web-based file converters usually come with a hidden tax: privacy risks, paywalls, file size caps, and uploading confidential documents to third-party servers. The fundamental engineering challenge is not styling a file input — it is **running multi-format document, image, and media transcoding directly inside browser engines** while maintaining UI responsiveness, protecting client memory from crashing, and enforcing verifiable zero-trust privacy.
 
-Converty models a zero-server utility suite: convert PDFs to Word documents, demux video audio via WebCodecs, transcode images, merge/split PDFs, and encode MP3s — all executed client-side inside Web Workers.
+Converty models a zero-server utility suite: convert PDFs to Word documents, demux video audio via WebCodecs, transcode images, reorganise and annotate PDF pages, merge/split PDFs, and encode MP3s — all executed client-side inside Web Workers, with a finished result feeding straight into the next tool.
 
 The core implementation relies on three structural guarantees:
 
@@ -43,17 +43,20 @@ The core implementation relies on three structural guarantees:
 
 | Dimension | Value |
 | --- | --- |
-| Integrated tools | 15 file conversion & manipulation tools |
+| Integrated tools | 19 tools across audio, image, document and PDF-page editing |
 | Web Worker entries | 7 isolated worker bundles (`src/lib/workers/entries/`) |
 | Network dependencies | 0 runtime API endpoints; 100% static prerendered assets |
 | Security Policy | Strict CSP (`connect-src 'self'`), zero telemetry, zero 3rd-party scripts |
 | Memory safety cap | 25 MB file limit, 100 MB batch input ceiling |
 | PWA offline budget | Shell precached + 50 MB LRU worker cache cap |
-| Verification suite | 115 E2E Playwright checks, 306 design/SEO audits, CPU-calibrated perf baseline |
+| Verification suite | 244 E2E Playwright checks, 376 design/SEO audits, 17-pipeline perf and peak-memory gate |
+| Measured main-thread cost | 0 ms longest task on every gated pipeline |
 
 ### What is intentionally out of scope
 
 Converty is a browser-first engineering showcase. Server-side OCR for scanned images is omitted to avoid multi-megabyte binary bloat. PDF document export uses block-layout rendering rather than full browser print engine replication (`window.print()`), restricting document generation to Latin script (WinAnsi). Heavy FFmpeg WASM binaries were intentionally avoided in favor of lightweight native browser APIs (WebCodecs, `AudioContext`, `createImageBitmap`).
+
+Two limits are stated on the page rather than hidden. HEIC input needs a decoder built with `new Function`, which the shipped CSP blocks, so `/heic-to-jpg` explains the policy and how to convert locally instead of hanging — enabling it means weakening the policy that proves the privacy claim, or shipping a different decoder. Non-Latin scripts are refused at parse time with an explicit message for the same reason: jsPDF's core fonts are WinAnsi, and a subsetted Unicode font is a lazy-loaded asset with its own fidelity pass.
 
 ---
 
@@ -71,13 +74,21 @@ Converty is a browser-first engineering showcase. Server-side OCR for scanned im
 
 - **Progressive Web App** — installable desktop/mobile app powered by a Service Worker that precaches the application shell for full offline usage.
 
+- **Result chaining** — a finished job grows a ghost button that offers only the outputs the produced file can legally feed into, then hands the file to the next tool without a download or a re-drop. Combined single-file results chain too; archives never do.
+
+- **Tool switcher** — a grouped, type-to-filter combobox in the navigation (Escape to close, arrow keys, 44 px targets, shared-extension matching) so switching tools never costs a trip back to the home page.
+
 ### Document & PDF Engineering
 
-- **Word → PDF** — parses OOXML structures directly (`fflate` + custom layout parser) and streams layout positioning into `jsPDF` block structures and `autoTable`.
+- **Word → PDF** — parses OOXML structures directly (`fflate` + custom layout parser) and streams layout positioning into `jsPDF` block structures and `autoTable`. Vertical merges follow `vMerge` semantics, cell images and nested tables render instead of vanishing, and anything the renderer cannot draw surfaces as a notice rather than a silent drop.
 
 - **Excel → PDF** — extracts workbook matrix data via SheetJS and constructs structured PDF tables.
 
-- **PDF → Word** — extracts text positions via `pdfjs-dist`, applies line and paragraph spatial heuristics, and constructs structured DOCX elements via `docx`.
+- **PDF → Word** — extracts text positions via `pdfjs-dist`, detects column gutters before grouping lines, keeps bold and italic via the resolved font name, and constructs structured DOCX elements via `docx`. A two-column page is read column by column instead of being emitted as interleaved text or an invented table.
+
+- **PDF page editor** (`/pdf-editor`) — a lazy thumbnail grid with drag-and-drop **and** keyboard reordering, rotate, delete, duplicate and restore; one `pdf-lib` write produces the output. Deliberately a page rather than a manifest tool, because an editor is a different page shape from a batch converter.
+
+- **PDF annotation** — three thin routes over one `pdf-lib` pipeline: `/watermark-pdf` (text, opacity, rotation, nine anchors), `/page-numbers-pdf` (six edges, `1` / `1 / N` / `Page 1 of N`, start value, skip first) and `/header-footer-pdf` (left/centre/right text). Page ranges reuse the tested `parseRanges()` from Split PDF.
 
 - **PDF Manipulation** — reorderable PDF merging (`merge-pdf`) and custom page-range extraction (`split-pdf`) executing via `pdf-lib`.
 
@@ -85,21 +96,23 @@ Converty is a browser-first engineering showcase. Server-side OCR for scanned im
 
 ### Media & Audio Processing
 
-- **Video → MP3** — demuxes MP4/MOV audio streams with `mp4box`, decodes raw audio via native `WebCodecs`, and encodes 128 kbps MP3 files off the main thread using `lamejs`.
+- **Video → MP3** — demuxes MP4/MOV audio streams with `mp4box`, decodes raw audio via native `WebCodecs`, and encodes MP3 files off the main thread using `lamejs`.
 
-- **Audio Transcoding** — decodes input audio using browser `AudioContext`, resamples to 16-bit PCM WAV, or encodes to MP3.
+- **Audio Transcoding** — decodes input audio using browser `AudioContext`, resamples to 16-bit PCM WAV, or encodes to MP3 at a selectable 64/96/128/192/320 kbps, with the requested bitrate carried through the worker protocol. Multichannel sources are summed to stereo (`C·0.707 + Ls·0.5`) instead of silently losing the centre channel, and peak metering reads every channel so a one-sided file cannot preview as healthy.
 
 - **Image Processing & Compression** — client-side image transcoding (PNG, JPEG, WebP) and quality/dimension compression using `createImageBitmap` and `OffscreenCanvas`.
 
-- **HEIC Conversion** — native HEIC/HEIF decoding via `heic2any`.
+- **HEIC Input** — the route reads the page's own CSP and fails in milliseconds with an explanation, instead of leaving a job at "Converting" forever. The resize option is honoured and asserted for any deployment whose policy allows the decoder.
 
 ### Engineering & Quality Assurance
 
 - **Zero-trust security audit** — automated E2E assertion guaranteeing zero HTTP POST/PUT requests, zero request bodies, and zero third-party domain calls during conversions.
 
-- **CPU-calibrated benchmark gate** — performance test harness scaling long-task timing checks according to hardware CPU benchmarks (`test/perf.mjs`).
+- **CPU-calibrated benchmark gate** — every one of the 17 gated pipelines is measured for p50/p95 duration, long tasks and peak memory against a hardware-calibrated baseline (`test/perf.mjs`), so an OOM-class regression fails the build instead of being reported and ignored.
 
-- **Design & SEO audit suite** — 306 automated checks asserting WCAG AA contrast, 44 px touch targets, keyboard navigation, dark mode, and Lighthouse metrics.
+- **Design & SEO audit suite** — 376 automated checks asserting WCAG AA contrast, 44 px touch targets, keyboard navigation, dark mode, and Lighthouse-style metrics across all 20 prerendered pages.
+
+- **Manifest invariants** — `TOOLS` is validated at module load and at prerender time: every declared pipeline, worker family, option and limitation has to exist, so a route cannot ship half-registered.
 
 ---
 
@@ -114,7 +127,7 @@ Converty is a browser-first engineering showcase. Server-side OCR for scanned im
 | **Document Processing** | `docx`, SheetJS (`xlsx`), `fflate` | OOXML parsing, XLSX matrix extraction, DOCX creation, and streaming ZIP compression |
 | **Media & Audio** | WebCodecs API, `mp4box`, `@breezystack/lamejs`, `createImageBitmap`, `heic2any` | Native browser demuxing and hardware decoding with lightweight MP3 encoding |
 | **PWA & Offline** | Service Worker, `scripts/build-sw.mjs` cache manifest generator | Shell precaching and dynamic worker chunk caching capped at 50 MB LRU |
-| **Testing & Audit** | Playwright Chromium, Vitest, Custom Design/SEO Audit, CPU Calibration Harness | Comprehensive E2E, accessibility, CSP validation, and hardware-calibrated perf gates |
+| **Testing & Audit** | Playwright Chromium, Custom Design/SEO Audit, CPU Calibration Harness | Comprehensive E2E, accessibility, CSP validation, and hardware-calibrated perf gates |
 
 ---
 
@@ -155,13 +168,13 @@ The application operates entirely within the browser sandbox. The main UI thread
 | Worker Entry | Tools Owned | Underlying Engines | Data Transfer Method |
 | --- | --- | --- | --- |
 | `document.worker.ts` | Word → PDF, Excel → PDF, PDF → Word | `pdfjs-dist`, `jspdf`, `fflate`, `docx`, SheetJS | `ArrayBuffer` transfer |
-| `pdf-edit.worker.ts` | Merge PDF, Split PDF | `pdf-lib` | `ArrayBuffer` transfer |
-| `pdf-image.worker.ts` | PDF → JPG | `pdfjs-dist`, `OffscreenCanvas`, `fflate` | `Blob` / Transferable Streams |
+| `pdf-edit.worker.ts` | Merge PDF, Split PDF, Watermark, Page numbers, Header/footer, page editor | `pdf-lib` | `ArrayBuffer` transfer |
+| `pdf-image.worker.ts` | PDF → JPG, page-editor thumbnails | `pdfjs-dist`, `OffscreenCanvas`, `fflate` | `Blob` / Transferable Streams |
 | `image-pdf.worker.ts` | Image → PDF, JPG → PDF | `pdf-lib` | `ArrayBuffer` transfer |
 | `image.worker.ts` | Image Converter, Compress Image | `createImageBitmap`, `OffscreenCanvas` | Transferable `ImageBitmap` |
 | `audio.worker.ts` | Audio Converter, MP3 Converter | `AudioContext` decoder, `lamejs` MP3 encoder | `Float32Array` buffers |
 | `video.worker.ts` | MP4 → MP3, Video → MP3 | `mp4box`, WebCodecs `AudioDecoder`, `lamejs` | `AudioData` chunks |
-| *Main Thread* | HEIC → JPG | `heic2any` | Local Object Blob URL |
+| *Main Thread* | HEIC → JPG (fails fast under the shipped CSP) | CSP probe, then `heic2any` where eval is allowed | Local Object Blob URL |
 
 ### Privacy Enforcement Strategy
 
@@ -186,6 +199,7 @@ The application operates entirely within the browser sandbox. The main UI thread
 | Missing Audio Codec | WebCodecs capabilities check fails gracefully | Informative prompt requesting unsupported media codec transcode |
 | Scanned PDF Input | Text position check detects zero selectable text | Clear notification that scanned documents require OCR (out of scope) |
 | Worker Crash / OOM | Worker `onerror` handler captures exception and terminates pool | Conversion fails isolatedly; main thread app remains stable |
+| HEIC Under the Shipped CSP | The pipeline reads the page policy before decoding and refuses in milliseconds | Named reason plus a local conversion path, instead of a job that never finishes |
 
 ---
 
@@ -195,18 +209,20 @@ The application operates entirely within the browser sandbox. The main UI thread
 
 | Tool | Pipeline Engine | Fidelity Level | Technical Constraints / Trade-offs |
 | --- | --- | --- | --- |
-| **Word → PDF** | `fflate` + OOXML parser → `jsPDF` + `autoTable` | High structural match | WinAnsi font encoding (Latin script only); text boxes dropped |
+| **Word → PDF** | `fflate` + OOXML parser → `jsPDF` + `autoTable` | High structural match | WinAnsi font encoding (Latin script only); text boxes dropped; cell images and nested tables render, anything unrenderable is reported |
 | **Excel → PDF** | SheetJS → sheet matrix → `jspdf-autotable` | High table fidelity | Formula values evaluated; charts and images omitted |
-| **PDF → Word** | `pdfjs-dist` spatial heuristics → `docx` builder | Structural text recovery | Tables converted to clean paragraphs; images omitted |
+| **PDF → Word** | `pdfjs-dist` spatial heuristics (column gutter detection) → `docx` builder | Structural text recovery | Images omitted; bold/italic inferred from the resolved font name |
 | **PDF → JPG** | `pdfjs-dist` → `OffscreenCanvas` → `fflate` ZIP | High raster fidelity | 50-page maximum cap; text converted to pixels |
 | **JPG / Image → PDF** | `pdf-lib` image embedding | Native quality | 1:1 image page dimensions or A4 fit; metadata stripped |
 | **Merge PDF** | `pdf-lib` page copying | Lossless byte copy | Form fields copied; complex interactive bookmarks flattened |
 | **Split PDF** | `pdf-lib` page extraction | Lossless byte copy | Metadata preserved per extracted subset |
+| **PDF page editor** | lazy `pdfjs-dist` thumbnails → `pdf-lib` write | Lossless page copy | One document per job; page order is output order |
+| **Watermark / Page numbers / Header-footer** | `pdf-lib` text layer | Content untouched | Standard fonts only; image watermarks deferred |
 | **Compress Image** | `createImageBitmap` → `OffscreenCanvas` | Adjustable quality | Canvas max dimension limit (16.7 MP auto-scale down) |
 | **Image Converter** | Canvas `toBlob` re-encoding | High visual fidelity | Animated GIF converts to first frame; EXIF tags stripped |
-| **HEIC → JPG** | `heic2any` main-thread decoder | High color fidelity | Main-thread execution due to browser lib constraints |
-| **MP4 / Video → MP3** | `mp4box` demuxer → WebCodecs → `lamejs` | Clean 128 kbps MP3 | Requires browser audio codec support; 30-min clip limit |
-| **Audio / MP3 Converter**| `AudioContext` decode → `lamejs` encode | Constant 128 kbps | Audio capped at 10 minutes and 200 MB decoded buffer |
+| **HEIC → JPG** | CSP probe, then `heic2any` main-thread decoder | Explains instead of converting | The decoder needs `new Function`; the shipped policy blocks it |
+| **MP4 / Video → MP3** | `mp4box` demuxer → WebCodecs → `lamejs` | Selectable bitrate | Requires browser audio codec support; 30-min clip limit |
+| **Audio / MP3 Converter**| `AudioContext` decode → `lamejs` encode | Selectable 64–320 kbps | Audio capped at 10 minutes and 200 MB decoded buffer; >2 channels summed to stereo |
 
 ### Architectural Design Decisions
 
@@ -224,11 +240,13 @@ The application operates entirely within the browser sandbox. The main UI thread
 | **`jsPDF` Document Engine** | Programmatic PDF creation in workers without UI dialogs | Latin script (WinAnsi) font limit | Explicit user feedback when non-Latin characters are detected |
 | **Single Declarative Manifest** | Unified routing, worker dispatch, and SEO metadata | Rigorous compile-time validation required | Build-time invariant checks assert manifest structure |
 | **Offline Service Worker Cache** | Instant repeat loads without internet connectivity | Storage quota usage up to 50 MB | Automatic LRU worker cache purging capped at 50 MB |
+| **CSP Without `'unsafe-eval'`** | The exfiltration guarantee is enforced by the browser, not by trust in dependencies | One decoder (HEIC) cannot run | The route detects the policy and explains, verified by an E2E check |
 
 ### What I would do differently at production scale
 
 - Integrate **Tesseract.js WASM** for client-side OCR image text extraction.
 - Implement **WebAssembly font subsetting** (HarfBuzz / FreeType) to expand PDF generation support for CJK and non-Latin scripts.
+- Replace the **HEIC decoder** with a CSP-safe WASM build, so the route converts instead of explaining.
 - Leverage **WebGPU / WebCodecs hardware encoding** for client-side video transcoding beyond audio extraction.
 
 ---
@@ -244,6 +262,7 @@ The architecture achieves this through layered technical guarantees:
 - **Declarative Manifest Spine** guarantees type-safe routing, worker loading, and options management.
 - **Native Browser Engines (WebCodecs, `AudioContext`, Canvas)** replace heavy WASM binaries to maintain low network footprint.
 - **Service Worker Precaching** converts the application into a resilient offline tool.
+- **Result chaining** turns a finished conversion into the input of the next one, so editing a PDF stays inside the same session.
 
 Converty demonstrates that web applications can deliver high-performance document and media processing without sacrificing user privacy or incurring backend operational costs.
 
