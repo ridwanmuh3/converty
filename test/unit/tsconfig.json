@@ -1,0 +1,12 @@
+{
+	"//": "Vitest transforms these files with oxc, which cannot resolve SvelteKit's `$app/tsconfig`. This file stops the lookup before it reaches the root tsconfig; `#lib/*` is aliased in vitest.config.ts.",
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"strict": true,
+		"skipLibCheck": true,
+		"types": ["node"]
+	},
+	"include": ["./**/*.ts"]
+}
