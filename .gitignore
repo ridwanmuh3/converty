@@ -5,3 +5,11 @@ test/out/
 test/fixtures/
 .screenshots/
 .DS_Store
+
+# Local agent scaffolding, never part of the product.
+.claude/
+.gemini/
+.agents/
+.commandcode/
+.mcp.json
+AGENTS.md
