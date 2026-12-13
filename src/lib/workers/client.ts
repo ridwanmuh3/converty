@@ -149,10 +149,6 @@ export function createWorkerConverter(slug: string, fallback: Converter): Conver
 	const limit = concurrencyFor(tool?.memoryWeight ?? 1);
 
 	return async (file, ctx) => {
-		const extension = file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase();
-		// heic2any needs the DOM, so HEIC keeps the main-thread decoder.
-		if (extension === 'heic' || extension === 'heif') return fallback(file, ctx);
-
 		const id = (sequence += 1);
 		let entry: PoolEntry;
 		try {

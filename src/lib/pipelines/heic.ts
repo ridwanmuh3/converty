@@ -1,41 +1,81 @@
+import { isHeicName } from '#lib/core/format';
 import { LIMITS, OUTPUT } from '#lib/core/limits';
 import type { Converter } from '#lib/core/types';
+import { createCanvas, encodeCanvas, throwIfAborted } from './image';
 
 const MIME: Record<string, string> = { png: 'image/png', jpeg: 'image/jpeg' };
 
 const EXT: Record<string, string> = { png: 'png', jpeg: 'jpg' };
 
-const LABEL: Record<string, string> = { png: 'PNG', jpeg: 'JPEG' };
+interface Decoded {
+	/** Packed RGBA, the layout libheif writes into. */
+	pixels: Uint8ClampedArray<ArrayBuffer>;
+	width: number;
+	height: number;
+}
 
-const TIMEOUT_MS = 30_000;
-
-function decodeFailure(name: string): string {
-	return `“${name}” could not be decoded as HEIC. The file may be damaged, or it is not a HEIC photo.`;
+function decodeFailure(name: string): Error {
+	return new Error(
+		`“${name}” could not be decoded as HEIC. The file may be damaged, or it is not a HEIC photo.`
+	);
 }
 
 /**
- * heic2any's Emscripten glue builds its dispatch functions with `new Function`.
- * Under a Content-Security-Policy that does not allow 'unsafe-eval' the browser
- * blocks that, and the library's promise never settles — the job would sit at
- * "Converting" forever with no reason shown.
- *
- * Reading the policy is deliberate: actually attempting `new Function` would
- * emit a CSP violation report even when the throw is caught, which pollutes the
- * console the test suite asserts is clean. The meta tag is what this app ships.
+ * libheif decodes into a caller-supplied RGBA buffer; `display` then hands that
+ * buffer back through a callback. The glue and the WASM module are ~510 KB gzip
+ * together and only this route pulls them in, which is why they are imported
+ * here rather than at the top of the file.
  */
-function evalAllowed(): boolean {
-	if (typeof document === 'undefined') return true;
-	const meta = document.querySelector('meta[http-equiv="content-security-policy"]');
-	const policy = meta?.getAttribute('content');
-	if (!policy) return true;
-	const scriptSrc = policy.match(/script-src([^;]*)/)?.[1] ?? '';
-	return scriptSrc.includes("'unsafe-eval'");
+async function decodeHeic(file: File): Promise<Decoded> {
+	let libheif: import('libheif-js/libheif-wasm/libheif.js').LibHeif;
+	try {
+		const [{ default: createLibheif }, { default: wasmUrl }] = await Promise.all([
+			import('libheif-js/libheif-wasm/libheif.js'),
+			import('libheif-js/libheif-wasm/libheif.wasm?url')
+		]);
+		libheif = createLibheif({ locateFile: () => wasmUrl });
+	} catch {
+		throw new Error(
+			`“${file.name}” could not be decoded: the HEIC decoder did not load. Check the connection and try again.`
+		);
+	}
+
+	const bytes = new Uint8Array(await file.arrayBuffer());
+	let images: import('libheif-js/libheif-wasm/libheif.js').HeifImage[];
+	try {
+		images = new libheif.HeifDecoder().decode(bytes);
+	} catch {
+		throw decodeFailure(file.name);
+	}
+
+	const image = images[0];
+	if (!image) throw decodeFailure(file.name);
+
+	try {
+		const width = image.get_width();
+		const height = image.get_height();
+		if (!width || !height) throw decodeFailure(file.name);
+
+		const pixels = await new Promise<Uint8ClampedArray<ArrayBuffer>>((resolve, reject) => {
+			// libheif writes RGBA into this buffer, so its size is width × height × 4.
+			const target = new Uint8ClampedArray(width * height * 4);
+			image.display({ data: target, width, height }, (result) => {
+				if (result) resolve(result.data as Uint8ClampedArray<ArrayBuffer>);
+				else reject(decodeFailure(file.name));
+			});
+		});
+
+		return { pixels, width, height };
+	} finally {
+		// The decoded frame lives in WASM memory until the handle is released.
+		image.free?.();
+	}
 }
 
-
 /**
- * HEIC is decoded with heic2any, which needs a DOM canvas. The client keeps
- * HEIC on the main thread, so this module is never bundled into the worker.
+ * HEIC → PNG/JPEG. Decoding has to happen before anything else, so the whole
+ * pipeline is one worker job: libheif on the wasm side, `createImageBitmap` for
+ * the high-quality downscale, and the canvas encoder for the final write.
  */
 export const convertHeic: Converter = async (file, ctx) => {
 	const format = ctx.options.format === 'png' ? 'png' : 'jpeg';
@@ -43,29 +83,16 @@ export const convertHeic: Converter = async (file, ctx) => {
 	const quality = Math.min(1, Math.max(0.4, Number(ctx.options.quality ?? OUTPUT.jpegQuality)));
 	const maxWidth = Number(ctx.options.maxWidth ?? 0);
 
-	ctx.onProgress(0.1);
-	if (!evalAllowed()) {
-		throw new Error(
-			`“${file.name}” cannot be decoded: this page's security policy blocks the JavaScript the HEIC decoder needs. Convert the photo to JPEG on a phone or in an image viewer, then drop the JPEG here.`
-		);
-	}
-	const heic2any = (await import('heic2any')).default;
-	let source: Blob;
-	try {
-		// Decode straight into the target format: a full-size lossless hop is
-		// wasted work when the output is JPEG. It has to be written losslessly
-		// though, because the one lossy encode belongs to the final canvas.
-		const converted = await heic2any({ blob: file, toType: mime, quality: 1 });
-		source = (Array.isArray(converted) ? converted[0] : converted) as Blob;
-		if (!source || source.size === 0) throw new Error('empty');
-	} catch {
-		throw new Error(decodeFailure(file.name));
-	}
+	ctx.onPhase?.('Decoding HEIC');
+	ctx.onProgress(0.08);
+	throwIfAborted(ctx.signal);
 
-	ctx.onProgress(0.55);
-	const decoded = await createImageBitmap(source);
-	let width = decoded.width;
-	let height = decoded.height;
+	const source = await decodeHeic(file);
+	ctx.onProgress(0.6);
+	throwIfAborted(ctx.signal);
+
+	let width = source.width;
+	let height = source.height;
 	if (maxWidth > 0 && width > maxWidth) {
 		height = Math.round((height * maxWidth) / width);
 		width = maxWidth;
@@ -76,64 +103,41 @@ export const convertHeic: Converter = async (file, ctx) => {
 		height = Math.max(1, Math.floor(height * scale));
 	}
 
-	// Let the decoder do the downscale: createImageBitmap's resize is both
-	// sharper and cheaper than stretching pixels through a canvas.
-	let renderSource = decoded;
-	if (width !== decoded.width || height !== decoded.height) {
-		try {
-			renderSource = await createImageBitmap(decoded, {
-				resizeWidth: width,
-				resizeHeight: height,
-				resizeQuality: 'high'
-			});
-			decoded.close();
-		} catch {
-			renderSource = decoded;
-		}
+	// One high-quality step from raw pixels, the same trick the canvas pipeline
+	// uses: the decoder's own resampler is cheaper and sharper than stretching.
+	let bitmap: ImageBitmap;
+	try {
+		bitmap = await createImageBitmap(new ImageData(source.pixels, source.width, source.height), {
+			resizeWidth: width,
+			resizeHeight: height,
+			resizeQuality: 'high'
+		});
+	} catch {
+		throw new Error(
+			`“${file.name}” decoded, but the browser refused to render ${source.width}×${source.height} pixels.`
+		);
 	}
 
-	const canvas = document.createElement('canvas');
-	canvas.width = width;
-	canvas.height = height;
-	const context = canvas.getContext('2d');
+	const canvas = createCanvas(width, height);
+	const context = canvas.getContext('2d') as CanvasRenderingContext2D | null;
 	if (!context) {
-		// Release the decoded bitmaps before bailing out; otherwise a blocked canvas
-		// leaves the full-size photo pinned for the life of the tab.
-		renderSource.close();
-		throw new Error('This browser blocked canvas rendering, so HEIC photos cannot be converted.');
+		bitmap.close();
+		throw new Error('This browser blocked canvas rendering, so images cannot be converted.');
 	}
 
-	if (format === 'jpeg') {
+	// JPEG has no alpha: without this, transparent corners turn black.
+	if (mime === 'image/jpeg') {
 		context.fillStyle = '#ffffff';
 		context.fillRect(0, 0, width, height);
 	}
 	context.imageSmoothingEnabled = true;
 	context.imageSmoothingQuality = 'high';
-	context.drawImage(renderSource, 0, 0, width, height);
-	renderSource.close();
+	context.drawImage(bitmap, 0, 0, width, height);
+	bitmap.close();
 
-	const blob = await new Promise<Blob>((resolve, reject) => {
-		canvas.toBlob(
-			(result) => {
-				if (!result) {
-					reject(new Error('The browser could not encode the photo.'));
-					return;
-				}
-				if (result.type !== mime) {
-					reject(
-						new Error(
-							`This browser cannot write ${LABEL[format]} photos. Choose ${format === 'png' ? 'JPEG' : 'PNG'} instead.`
-						)
-					);
-					return;
-				}
-				resolve(result);
-			},
-			mime,
-			format === 'jpeg' ? quality : undefined
-		);
-	});
-
+	ctx.onProgress(0.85);
+	const blob = await encodeCanvas(canvas, mime, quality);
 	ctx.onProgress(1);
+
 	return { blob, ext: EXT[format], meta: { width, height } };
 };

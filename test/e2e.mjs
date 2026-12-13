@@ -719,23 +719,14 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	check('image: WebP filename', webp.endsWith('.webp'), webp);
 }
 
-/* ---------- 1c. HEIC input honours the resize option ---------- */
+/* ---------- 1c. HEIC input decodes and honours the resize option ---------- */
 {
-	// heic2any's Emscripten glue compiles dispatch functions with `new Function`,
-	// which this page's CSP forbids. The decoder therefore cannot run here, and
-	// the only honest contract to test in this browser is: fail fast, with a
-	// reason, instead of hanging at "Converting" forever as it used to.
-	//
-	// When the policy does allow eval (a deployment that opts in), the full
-	// resize behaviour is asserted instead.
+	// HEIC is decoded by libheif's WASM build, which is not eval-based and
+	// therefore runs under this page's `script-src 'self' 'wasm-unsafe-eval'`.
+	// The block below asserts a real conversion; the earlier version of this
+	// test could only assert a fast, explained refusal.
 	const heic = join(FIXTURES, 'photo.heic');
 	if (!existsSync(heic)) console.log('skip  heic: photo.heic fixture is missing');
-
-	const decoderRunnable = await page.evaluate(() => {
-		const meta = document.querySelector('meta[http-equiv="content-security-policy"]');
-		const policy = meta?.getAttribute('content') ?? '';
-		return (policy.match(/script-src([^;]*)/)?.[1] ?? '').includes("'unsafe-eval'");
-	});
 
 	async function attempt(slug, optionValues = {}) {
 		await page.goto(`${BASE}/${slug}`, { waitUntil: 'networkidle' });
@@ -751,7 +742,7 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 		);
 		await button.click();
 		// Racing the two terminal states is what keeps a regression to an
-		// unsettled promise (the original bug) from stalling the whole suite.
+		// unsettled promise from stalling the whole suite.
 		const outcome = await Promise.race([
 			page.waitForSelector('.alert-success', { timeout: 40_000 }).then(() => 'done'),
 			page
@@ -769,53 +760,46 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 		return { outcome, message };
 	}
 
-	if (decoderRunnable) {
-		const resized = await convert('image-converter', heic, '1 file', { format: 'jpeg', maxWidth: '1280' });
-		check('heic: yields JPEG bytes', (await signature(resized, 3)) === '\xFF\xD8\xFF', resized);
-		check('heic: JPEG filename', resized.endsWith('.jpg'), resized);
+	const resized = await convert('image-converter', heic, '1 file', {
+		format: 'jpeg',
+		maxWidth: '1280'
+	});
+	check('heic: yields JPEG bytes', (await signature(resized, 3)) === '\xFF\xD8\xFF', resized);
+	check('heic: JPEG filename', resized.endsWith('.jpg'), resized);
 
-		// Was 1600 × 1200 before the option was read at all.
-		const after = await imageSize(resized);
-		check(
-			'heic: resize option is honoured',
-			after.width === 1280 && after.height > 0 && after.height <= 1280,
-			`1600×1200 → ${after.width}×${after.height}`
-		);
+	// The fixture is 1600 × 1200 before any option is applied.
+	const after = await imageSize(resized);
+	check(
+		'heic: resize option is honoured',
+		after.width === 1280 && after.height > 0 && after.height <= 1280,
+		`1600×1200 → ${after.width}×${after.height}`
+	);
 
-		const outputTypes = await page.evaluate(() => window.__blobTypes ?? []);
-		check(
-			'heic: output is image/jpeg',
-			outputTypes.includes('image/jpeg') && !outputTypes.includes('image/png'),
-			outputTypes.join(', ')
-		);
+	const outputTypes = await page.evaluate(() => window.__blobTypes ?? []);
+	check(
+		'heic: output is image/jpeg',
+		outputTypes.includes('image/jpeg') && !outputTypes.includes('image/png'),
+		outputTypes.join(', ')
+	);
 
-		const plain = await convert('heic-to-jpg', heic, '1 file');
-		check(
-			'heic-to-jpg: output is image/jpeg',
-			(await signature(plain, 3)) === '\xFF\xD8\xFF',
-			plain
-		);
+	const fallbacks = await page.evaluate(() => window.__workerFallbacks ?? 0);
+	check('heic: decoded in a worker, not on the main thread', fallbacks === 0, `${fallbacks} fallback(s)`);
 
-		// "Original size" must stay a no-op: only ever downscale, never enlarge.
-		const fullSize = await imageSize(plain);
-		check(
-			'heic-to-jpg: original dimensions are preserved',
-			fullSize.width === 1600 && fullSize.height === 1200,
-			`${fullSize.width}×${fullSize.height}`
-		);
-	} else {
-		const failed = await attempt('heic-to-jpg');
-		check(
-			'heic: blocked decoder fails fast instead of hanging',
-			failed.outcome === 'error',
-			failed.outcome
-		);
-		check(
-			'heic: the failure explains what to do',
-			/security policy|decode/i.test(failed.message),
-			failed.message.slice(0, 90).replace(/\s+/g, ' ')
-		);
-	}
+	const plain = await convert('heic-to-jpg', heic, '1 file');
+	check('heic-to-jpg: output is image/jpeg', (await signature(plain, 3)) === '\xFF\xD8\xFF', plain);
+
+	// "Original size" must stay a no-op: only ever downscale, never enlarge.
+	const fullSize = await imageSize(plain);
+	check(
+		'heic-to-jpg: original dimensions are preserved',
+		fullSize.width === 1600 && fullSize.height === 1200,
+		`${fullSize.width}×${fullSize.height}`
+	);
+
+	// Re-running the route must reach a terminal state, never sit at "Converting"
+	// forever — the failure mode the original decoder had.
+	const repeat = await attempt('heic-to-jpg');
+	check('heic: a repeat run finishes instead of hanging', repeat.outcome === 'done', repeat.outcome);
 
 	// Options are remembered per tool, so put this tool back before the batch blocks.
 	await page.goto(`${BASE}/image-converter`, { waitUntil: 'networkidle' });

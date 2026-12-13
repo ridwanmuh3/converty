@@ -478,7 +478,26 @@ What landed, and what did not:
 
 - **A6 (font subset) is not implemented.** Shipping a subsetted Unicode font changes line breaking for every document, and it has to be lazy-loaded to stay inside the document page's 500 KB transfer budget. It deserves its own pass with its own fidelity measurements, not a corner of this one. The `assertLatin` gate therefore still rejects non-Latin DOCX→PDF, unchanged.
 - **D2's defect was already removed before the worker was attempted.** The 95 ms main-thread task came from laying the document out twice for NUMPAGES. T5 made that a single pass (`putTotalPages` on a control-character token) and the long task went to 0 ms at 135 ms total — measured, not assumed. The dedicated render worker is still worth having for very large documents; whether it lands is recorded below when it reports.
-- **HEIC cannot be fixed by policy change alone.** Enabling it means either adding `'unsafe-eval'` to a CSP that exists to prove the privacy claim, or replacing `heic2any` with a decoder whose glue does not compile with `new Function`. Both are larger decisions than this ticket.
+- **HEIC cannot be fixed by policy change alone.** Enabling it means either adding `'unsafe-eval'` to a CSP that exists to prove the privacy claim, or replacing `heic2any` with a decoder whose glue does not compile with `new Function`. Both are larger decisions than this ticket. *Resolved in §13.10: the decoder was replaced, the policy was not touched.*
+
+### 13.10 HEIC decoder replaced (2026-12-13)
+
+`/heic-to-jpg` shipped as a route that could only explain its own failure, which is not a tool. §12.2 and §12.8 both rejected `libheif-js` on two grounds — "9 MB unpacked" and LGPL-3.0 — and both grounds were re-measured rather than assumed:
+
+| Claim | Measured |
+|---|---|
+| Bundle cost | 481 KB gzip `.wasm` + 28 KB gzip glue, lazy on the first HEIC job |
+| CSP compatibility | 0 occurrences of `new Function` anywhere in the glue or the module |
+| Decode | `photo.heic` (1600×1200) decodes and renders in one worker job, no main-thread fallback |
+| Licence | LGPL-3.0, unmodified, served as a separate asset so the library can be replaced |
+
+The 9 MB figure was the unpacked npm tarball including four build variants, not the bytes a browser fetches. What changed in the code:
+
+- `pipelines/heic.ts` decodes with libheif into RGBA, then reuses the canvas encoder and the high-quality `createImageBitmap` downscale from `image.ts`; `maxWidth`, the canvas-pixel cap, the JPEG white matte and the output-MIME guard all apply.
+- `image.worker.ts` serves `heic-to-jpg` and routes `image-converter` by extension, so HEIC runs in the worker like every other image tool. `client.ts` no longer bypasses the worker for `.heic`.
+- `heic2any` is removed. The perf row is no longer skipped, and e2e asserts dimensions rather than a refusal.
+
+The remaining HEIC limits are the container's, not the policy's: Live Photos convert the primary image only, and EXIF orientation/location are dropped.
 
 ### 13.1 Goal and locked decisions
 

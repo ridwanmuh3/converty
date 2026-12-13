@@ -48,8 +48,9 @@ const PIPELINES = [
 	{ slug: 'image-to-pdf', fixture: 'pixel.png', options: { mode: 'combined' }, label: 'Image→PDF' },
 	{
 		slug: 'heic-to-jpg',
-		label: 'HEIC→JPG',
-		skip: 'the CSP forbids eval, so heic2any refuses the file by design (e2e §1c asserts the refusal)'
+		fixture: 'photo.heic',
+		options: {},
+		label: 'HEIC→JPG'
 	},
 	{
 		slug: 'pdf-editor',

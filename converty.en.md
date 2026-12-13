@@ -56,7 +56,7 @@ The core implementation relies on three structural guarantees:
 
 Converty is a browser-first engineering showcase. Server-side OCR for scanned images is omitted to avoid multi-megabyte binary bloat. PDF document export uses block-layout rendering rather than full browser print engine replication (`window.print()`), restricting document generation to Latin script (WinAnsi). Heavy FFmpeg WASM binaries were intentionally avoided in favor of lightweight native browser APIs (WebCodecs, `AudioContext`, `createImageBitmap`).
 
-Two limits are stated on the page rather than hidden. HEIC input needs a decoder built with `new Function`, which the shipped CSP blocks, so `/heic-to-jpg` explains the policy and how to convert locally instead of hanging — enabling it means weakening the policy that proves the privacy claim, or shipping a different decoder. Non-Latin scripts are refused at parse time with an explicit message for the same reason: jsPDF's core fonts are WinAnsi, and a subsetted Unicode font is a lazy-loaded asset with its own fidelity pass.
+Two limits are stated on the page rather than hidden. Non-Latin scripts are refused at parse time with an explicit message: jsPDF's core fonts are WinAnsi, and a subsetted Unicode font is a lazy-loaded asset with its own fidelity pass. HEIC is decoded by a WASM build (`libheif-js`) rather than an eval-based wrapper, so the route converts under a policy that forbids `'unsafe-eval'` instead of explaining that it cannot.
 
 ---
 
@@ -102,7 +102,7 @@ Two limits are stated on the page rather than hidden. HEIC input needs a decoder
 
 - **Image Processing & Compression** — client-side image transcoding (PNG, JPEG, WebP) and quality/dimension compression using `createImageBitmap` and `OffscreenCanvas`.
 
-- **HEIC Input** — the route reads the page's own CSP and fails in milliseconds with an explanation, instead of leaving a job at "Converting" forever. The resize option is honoured and asserted for any deployment whose policy allows the decoder.
+- **HEIC decoding** — HEIC/HEIF is decoded with `libheif-js`, an Emscripten build with no eval-based glue, inside the image worker. The ~0.5 MB WASM module is lazy: the first HEIC job downloads it with the size stated on the page, and later jobs reuse the cache. The earlier `heic2any` wrapper compiled dispatch functions with `new Function`, which this site's policy blocks, so every HEIC job used to fail — the replacement was measured against the policy, not assumed to fit.
 
 ### Engineering & Quality Assurance
 
@@ -125,7 +125,7 @@ Two limits are stated on the page rather than hidden. HEIC input needs a decoder
 | **Worker System** | Web Workers (ES Modules), Vite worker bundle integration | Off-main-thread processing isolating heavy document parsing and media encoding |
 | **PDF Processing** | `pdfjs-dist`, `pdf-lib`, `jspdf`, `jspdf-autotable` | High-fidelity PDF rendering, binary PDF creation, and page-level byte manipulations |
 | **Document Processing** | `docx`, SheetJS (`xlsx`), `fflate` | OOXML parsing, XLSX matrix extraction, DOCX creation, and streaming ZIP compression |
-| **Media & Audio** | WebCodecs API, `mp4box`, `@breezystack/lamejs`, `createImageBitmap`, `heic2any` | Native browser demuxing and hardware decoding with lightweight MP3 encoding |
+| **Media & Audio** | WebCodecs API, `mp4box`, `@breezystack/lamejs`, `createImageBitmap`, `libheif-js` | Native browser demuxing and hardware decoding, WASM HEIC decode, and lightweight MP3 encoding |
 | **PWA & Offline** | Service Worker, `scripts/build-sw.mjs` cache manifest generator | Shell precaching and dynamic worker chunk caching capped at 50 MB LRU |
 | **Testing & Audit** | Playwright Chromium, Custom Design/SEO Audit, CPU Calibration Harness | Comprehensive E2E, accessibility, CSP validation, and hardware-calibrated perf gates |
 
@@ -171,10 +171,10 @@ The application operates entirely within the browser sandbox. The main UI thread
 | `pdf-edit.worker.ts` | Merge PDF, Split PDF, Watermark, Page numbers, Header/footer, page editor | `pdf-lib` | `ArrayBuffer` transfer |
 | `pdf-image.worker.ts` | PDF → JPG, page-editor thumbnails | `pdfjs-dist`, `OffscreenCanvas`, `fflate` | `Blob` / Transferable Streams |
 | `image-pdf.worker.ts` | Image → PDF, JPG → PDF | `pdf-lib` | `ArrayBuffer` transfer |
-| `image.worker.ts` | Image Converter, Compress Image | `createImageBitmap`, `OffscreenCanvas` | Transferable `ImageBitmap` |
+| `image.worker.ts` | Image Converter, Compress Image, HEIC → JPG | `createImageBitmap`, `OffscreenCanvas`, `libheif-js` WASM | Transferable `ImageBitmap` |
 | `audio.worker.ts` | Audio Converter, MP3 Converter | `AudioContext` decoder, `lamejs` MP3 encoder | `Float32Array` buffers |
 | `video.worker.ts` | MP4 → MP3, Video → MP3 | `mp4box`, WebCodecs `AudioDecoder`, `lamejs` | `AudioData` chunks |
-| *Main Thread* | HEIC → JPG (fails fast under the shipped CSP) | CSP probe, then `heic2any` where eval is allowed | Local Object Blob URL |
+| *Main Thread* | — (every tool runs in a worker) | — | — |
 
 ### Privacy Enforcement Strategy
 
@@ -199,7 +199,7 @@ The application operates entirely within the browser sandbox. The main UI thread
 | Missing Audio Codec | WebCodecs capabilities check fails gracefully | Informative prompt requesting unsupported media codec transcode |
 | Scanned PDF Input | Text position check detects zero selectable text | Clear notification that scanned documents require OCR (out of scope) |
 | Worker Crash / OOM | Worker `onerror` handler captures exception and terminates pool | Conversion fails isolatedly; main thread app remains stable |
-| HEIC Under the Shipped CSP | The pipeline reads the page policy before decoding and refuses in milliseconds | Named reason plus a local conversion path, instead of a job that never finishes |
+| HEIC Under the Shipped CSP | The image worker decodes with a WASM module, which the policy permits (`wasm-unsafe-eval`), and the asset is lazy with its size disclosed | A working conversion on the first visit, offline afterwards |
 
 ---
 
@@ -220,7 +220,7 @@ The application operates entirely within the browser sandbox. The main UI thread
 | **Watermark / Page numbers / Header-footer** | `pdf-lib` text layer | Content untouched | Standard fonts only; image watermarks deferred |
 | **Compress Image** | `createImageBitmap` → `OffscreenCanvas` | Adjustable quality | Canvas max dimension limit (16.7 MP auto-scale down) |
 | **Image Converter** | Canvas `toBlob` re-encoding | High visual fidelity | Animated GIF converts to first frame; EXIF tags stripped |
-| **HEIC → JPG** | CSP probe, then `heic2any` main-thread decoder | Explains instead of converting | The decoder needs `new Function`; the shipped policy blocks it |
+| **HEIC → JPG** | `libheif-js` WASM decode → canvas encode | High color fidelity | ~0.5 MB decoder downloaded lazily on the first HEIC job; Live Photos convert the primary image |
 | **MP4 / Video → MP3** | `mp4box` demuxer → WebCodecs → `lamejs` | Selectable bitrate | Requires browser audio codec support; 30-min clip limit |
 | **Audio / MP3 Converter**| `AudioContext` decode → `lamejs` encode | Selectable 64–320 kbps | Audio capped at 10 minutes and 200 MB decoded buffer; >2 channels summed to stereo |
 
@@ -240,13 +240,13 @@ The application operates entirely within the browser sandbox. The main UI thread
 | **`jsPDF` Document Engine** | Programmatic PDF creation in workers without UI dialogs | Latin script (WinAnsi) font limit | Explicit user feedback when non-Latin characters are detected |
 | **Single Declarative Manifest** | Unified routing, worker dispatch, and SEO metadata | Rigorous compile-time validation required | Build-time invariant checks assert manifest structure |
 | **Offline Service Worker Cache** | Instant repeat loads without internet connectivity | Storage quota usage up to 50 MB | Automatic LRU worker cache purging capped at 50 MB |
-| **CSP Without `'unsafe-eval'`** | The exfiltration guarantee is enforced by the browser, not by trust in dependencies | One decoder (HEIC) cannot run | The route detects the policy and explains, verified by an E2E check |
+| **CSP Without `'unsafe-eval'`** | The exfiltration guarantee is enforced by the browser, not by trust in dependencies | Eval-based libraries are unusable, which ruled out the first HEIC decoder | Decoding moved to a WASM module the policy already permits, verified by an E2E conversion |
 
 ### What I would do differently at production scale
 
 - Integrate **Tesseract.js WASM** for client-side OCR image text extraction.
 - Implement **WebAssembly font subsetting** (HarfBuzz / FreeType) to expand PDF generation support for CJK and non-Latin scripts.
-- Replace the **HEIC decoder** with a CSP-safe WASM build, so the route converts instead of explaining.
+- Move HEIC decoding onto `WebCodecs` `ImageDecoder` where a browser ships one, so the WASM module is only the fallback.
 - Leverage **WebGPU / WebCodecs hardware encoding** for client-side video transcoding beyond audio extraction.
 
 ---

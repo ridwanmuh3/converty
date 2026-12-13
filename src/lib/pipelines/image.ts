@@ -25,9 +25,9 @@ async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
 	} catch {
 		const ext = extensionOf(file.name);
 		if (ext === 'heic' || ext === 'heif') {
-			// Kept out of this module on purpose: importing heic2any here would pull
-			// its whole decoder into the worker bundle even though HEIC never runs there.
-			throw new Error(`“${file.name}” needs the main-thread HEIC decoder.`);
+			// The entry points dispatch HEIC to its own decoder; this is the safety
+			// net if a caller ever hands one straight to the canvas path.
+			throw new Error(`“${file.name}” needs the HEIC decoder, which the image pipeline does not load.`);
 		}
 		if (typeof Image === 'undefined') {
 			throw new Error(
@@ -52,7 +52,7 @@ async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
 	}
 }
 
-function createCanvas(width: number, height: number): Canvas {
+export function createCanvas(width: number, height: number): Canvas {
 	if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
 	const canvas = document.createElement('canvas');
 	canvas.width = width;
@@ -60,7 +60,8 @@ function createCanvas(width: number, height: number): Canvas {
 	return canvas;
 }
 
-function toBlob(canvas: Canvas, mime: string, quality: number): Promise<Blob> {
+/** Encodes a canvas and refuses a silent format substitution (e.g. WebP → PNG). */
+export function encodeCanvas(canvas: Canvas, mime: string, quality: number): Promise<Blob> {
 	const options = mime === 'image/png' ? undefined : quality;
 	if ('convertToBlob' in canvas) return canvas.convertToBlob({ type: mime, quality: options });
 
@@ -151,7 +152,7 @@ export const convertImage: Converter = async (file, ctx) => {
 	if ('close' in source) source.close();
 	ctx.onProgress(0.75);
 
-	const blob = await toBlob(canvas, mime, quality);
+	const blob = await encodeCanvas(canvas, mime, quality);
 	ctx.onProgress(1);
 
 	return { blob, ext: EXT[format] ?? 'png', meta: { width, height } };

@@ -27,9 +27,9 @@ export default defineTool({
 		description: 'Convert HEIC and HEIF photos from an iPhone or iPad into JPEG, without uploading them.',
 		fidelity: 'fair',
 		fidelityTitle: 'Re-encoded JPEG',
-		fidelityNote: `The HEIC image is decoded and re-encoded as JPEG at ${Math.round(OUTPUT.jpegQuality * 100)}% quality. Metadata such as camera, location and depth data is not carried over.`,
+		fidelityNote: `The HEIC image is decoded on your device and re-encoded as JPEG at ${Math.round(OUTPUT.jpegQuality * 100)}% quality. Metadata such as camera, location and depth data is not carried over.`,
 		limitations: [
-			'Large HEIC photos can take a moment to decode, and the tab may feel busy until it finishes.',
+			'The first HEIC conversion downloads a ~0.5 MB decoder; after that it is cached and works offline.',
 			'Live Photos and multi-image HEIC files convert the primary image only.',
 			'EXIF orientation and location data are dropped.'
 		]

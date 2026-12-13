@@ -56,7 +56,7 @@ Implementasi inti bertumpu pada tiga jaminan arsitektur:
 
 Converty dirancang khusus sebagai showcase rekayasa *browser-first*. Fitur OCR berbasis server untuk dokumen hasil pemindaian (*scan*) sengaja ditiadakan untuk menghindari pembengkakan ukuran bundel aplikasi. Ekspor dokumen PDF menggunakan metode penyusunan tata letak *block layout* alih-alih mereplikasi engine cetak peramban (`window.print()`), sehingga generasi dokumen dibatasi pada karakter Latin (WinAnsi). Penggunaan pustaka FFmpeg WASM yang berat dihindari dan digantikan oleh API peramban bawaan yang ringan (WebCodecs, `AudioContext`, `createImageBitmap`).
 
-Dua batasan dinyatakan langsung di halaman, bukan disembunyikan. Masukan HEIC membutuhkan *decoder* yang dibangun dengan `new Function`, dan CSP yang diterapkan memblokirnya — sehingga `/heic-to-jpg` menjelaskan kebijakan tersebut beserta cara konversi lokal, alih-alih menggantung. Mengaktifkannya berarti melemahkan kebijakan yang membuktikan klaim privasi, atau mengganti *decoder*. Aksara non-Latin juga ditolak saat *parsing* dengan pesan eksplisit karena alasan yang sama: *font* inti jsPDF adalah WinAnsi, dan *font* Unicode ter-*subset* adalah aset yang dimuat malas dengan pengukuran presisi tersendiri.
+Dua batasan dinyatakan langsung di halaman, bukan disembunyikan. Aksara non-Latin ditolak saat *parsing* dengan pesan eksplisit: *font* inti jsPDF adalah WinAnsi, dan *font* Unicode ter-*subset* adalah aset yang dimuat malas dengan pengukuran presisi tersendiri. HEIC di-decode oleh *build* WASM (`libheif-js`), bukan pembungkus berbasis *eval*, sehingga rutenya benar-benar mengonversi di bawah kebijakan yang melarang `'unsafe-eval'`.
 
 ---
 
@@ -102,7 +102,7 @@ Dua batasan dinyatakan langsung di halaman, bukan disembunyikan. Masukan HEIC me
 
 - **Pemrosesan & Kompresi Gambar** — konversi format gambar (PNG, JPEG, WebP) serta kompresi kualitas/dimensi berbasis klien menggunakan `createImageBitmap` dan `OffscreenCanvas`.
 
-- **Masukan HEIC** — rute membaca CSP halaman itu sendiri dan gagal dalam milidetik beserta penjelasan, alih-alih membiarkan tugas berhenti di "Converting". Opsi *resize* tetap dihormati dan diuji untuk penerapan yang kebijakannya mengizinkan *decoder*.
+- **Decoding HEIC** — HEIC/HEIF di-decode dengan `libheif-js`, *build* Emscripten tanpa *glue* berbasis *eval*, di dalam worker gambar. Modul WASM ~0,5 MB dimuat malas: tugas HEIC pertama mengunduhnya dengan ukuran yang dinyatakan di halaman, tugas berikutnya memakai *cache*. Pembungkus `heic2any` sebelumnya menyusun fungsi *dispatch* dengan `new Function` yang diblokir kebijakan situs ini, sehingga setiap tugas HEIC selalu gagal — penggantinya diukur terhadap kebijakan tersebut, bukan diasumsikan cocok.
 
 ### Rekayasa & Jaminan Kualitas
 
@@ -125,7 +125,7 @@ Dua batasan dinyatakan langsung di halaman, bukan disembunyikan. Masukan HEIC me
 | **Sistem Worker** | Web Workers (ES Modules), Integrasi bundel worker Vite | Pemrosesan di luar *main thread* untuk mengisolasi *parsing* dokumen dan pengodean media |
 | **Pemrosesan PDF** | `pdfjs-dist`, `pdf-lib`, `jspdf`, `jspdf-autotable` | Penayangan PDF presisi tinggi, pembuatan PDF biner, serta manipulasi biner tingkat halaman |
 | **Pemrosesan Dokumen** | `docx`, SheetJS (`xlsx`), `fflate` | *Parsing* OOXML, ekstraksi matriks XLSX, pembuatan DOCX, serta kompresi ZIP |
-| **Media & Audio** | WebCodecs API, `mp4box`, `@breezystack/lamejs`, `createImageBitmap`, `heic2any` | *Demuxing* dan *decoding* perangkat keras bawaan peramban dengan pengodean MP3 yang ringan |
+| **Media & Audio** | WebCodecs API, `mp4box`, `@breezystack/lamejs`, `createImageBitmap`, `libheif-js` | *Demuxing* dan *decoding* perangkat keras bawaan peramban, *decode* HEIC via WASM, serta pengodean MP3 yang ringan |
 | **PWA & Offline** | Service Worker, Pembuat manifes *cache* `scripts/build-sw.mjs` | Penyimpanan *app shell* awal dan *cache* worker dinamis dengan batas 50 MB LRU |
 | **Pengujian & Audit** | Playwright Chromium, Audit Desain/SEO Kustom, Kalibrator Performa CPU | Pengujian E2E komprehensif, aksesibilitas, validasi CSP, dan batas performa terkalibrasi |
 
@@ -171,10 +171,10 @@ Aplikasi berjalan sepenuhnya di dalam *sandbox* peramban. *Main thread* mengelol
 | `pdf-edit.worker.ts` | Merge PDF, Split PDF, Watermark, Nomor halaman, Header/footer, editor halaman | `pdf-lib` | Transfer `ArrayBuffer` |
 | `pdf-image.worker.ts` | PDF → JPG, *thumbnail* editor halaman | `pdfjs-dist`, `OffscreenCanvas`, `fflate` | `Blob` / *Transferable Streams* |
 | `image-pdf.worker.ts` | Gambar → PDF, JPG → PDF | `pdf-lib` | Transfer `ArrayBuffer` |
-| `image.worker.ts` | Konverter Gambar, Kompresi Gambar | `createImageBitmap`, `OffscreenCanvas` | `ImageBitmap` yang dapat ditransfer |
+| `image.worker.ts` | Konverter Gambar, Kompresi Gambar, HEIC → JPG | `createImageBitmap`, `OffscreenCanvas`, WASM `libheif-js` | `ImageBitmap` yang dapat ditransfer |
 | `audio.worker.ts` | Konverter Audio, Konverter MP3 | *Decoder* `AudioContext`, *Encoder* MP3 `lamejs` | *Buffer* `Float32Array` |
 | `video.worker.ts` | MP4 → MP3, Video → MP3 | `mp4box`, `AudioDecoder` WebCodecs, `lamejs` | *Chunk* `AudioData` |
-| *Main Thread* | HEIC → JPG (gagal cepat di bawah CSP yang diterapkan) | Probe CSP, lalu `heic2any` jika *eval* diizinkan | Object Blob URL Lokal |
+| *Main Thread* | — (seluruh alat berjalan di worker) | — | — |
 
 ### Strategi Penegakan Keamanan Privasi
 
@@ -199,7 +199,7 @@ Aplikasi berjalan sepenuhnya di dalam *sandbox* peramban. *Main thread* mengelol
 | Codec Audio Tidak Didukung | Pemeriksaan kapabilitas WebCodecs gagal secara aman | Petunjuk yang menginformasikan bahwa berkas video butuh *transcoding* |
 | Masukan PDF Hasil Scan | Pemeriksaan teks mendeteksi tidak ada teks yang dapat dipilih | Pemberitahuan bahwa dokumen pemindaian butuh fitur OCR (di luar cakupan) |
 | Worker Crash / Out-of-Memory | Penangan `onerror` pada worker menangkap eksepsi dan menghentikan tugas | Konversi gagal secara terisolasi; aplikasi pada *main thread* tetap stabil |
-| HEIC di Bawah CSP yang Diterapkan | Pipeline membaca kebijakan halaman sebelum men-decode dan menolak dalam milidetik | Alasan yang jelas beserta jalur konversi lokal, bukan tugas yang tidak pernah selesai |
+| HEIC di Bawah CSP yang Diterapkan | Worker gambar men-decode dengan modul WASM yang diizinkan kebijakan (`wasm-unsafe-eval`), dan asetnya dimuat malas dengan ukuran yang dinyatakan | Konversi berjalan pada kunjungan pertama, lalu offline |
 
 ---
 
@@ -220,7 +220,7 @@ Aplikasi berjalan sepenuhnya di dalam *sandbox* peramban. *Main thread* mengelol
 | **Watermark / Nomor halaman / Header-footer** | Lapisan teks `pdf-lib` | Konten tidak diubah | Hanya *font* standar; *watermark* gambar ditunda |
 | **Compress Image** | `createImageBitmap` → `OffscreenCanvas` | Kualitas dapat disesuaikan | Batas dimensi kanvas peramban (penyesuaian otomatis di atas 16.7 MP) |
 | **Konverter Gambar** | Pengodean ulang kanvas `toBlob` | Presisi visual tinggi | GIF animasi diubah menjadi bingkai pertama; tag EXIF dibersihkan |
-| **HEIC → JPG** | Probe CSP, lalu *decoder main-thread* `heic2any` | Menjelaskan alih-alih mengonversi | *Decoder* membutuhkan `new Function`; kebijakan yang diterapkan memblokirnya |
+| **HEIC → JPG** | *Decode* WASM `libheif-js` → *encode* kanvas | Presisi warna tinggi | *Decoder* ~0,5 MB diunduh malas pada tugas HEIC pertama; Live Photo mengonversi gambar utama |
 | **MP4 / Video → MP3** | *Demuxer* `mp4box` → WebCodecs → `lamejs` | Bitrate dapat dipilih | Membutuhkan dukungan codec peramban; batas durasi 30 menit |
 | **Konverter Audio / MP3**| *Decode* `AudioContext` → *encode* `lamejs` | 64–320 kbps dapat dipilih | Batas durasi audio 10 menit dan *buffer* eksekusi 200 MB; >2 kanal dijumlahkan ke stereo |
 
@@ -240,13 +240,13 @@ Aplikasi berjalan sepenuhnya di dalam *sandbox* peramban. *Main thread* mengelol
 | **Engine Dokumen `jsPDF`** | Pembuatan PDF secara terprogram di dalam worker tanpa pop-up UI | Batasan pengodean *font* Latin (WinAnsi) | Umpan balik langsung jika karakter non-Latin terdeteksi |
 | **Manifes Deklaratif Tunggal** | Navigasi, pemanggilan worker, dan metadata SEO terintegrasi | Membutuhkan validasi ketat saat kompilasi | Pemeriksaan *build-time* memastikan konsistensi struktur manifes |
 | **Penyimpanan Cache PWA Offline** | Halaman langsung terbuka tanpa koneksi internet | Menggunakan kuota penyimpanan lokal hingga 50 MB | Pembersihan *cache* worker otomatis dengan batas 50 MB LRU |
-| **CSP Tanpa `'unsafe-eval'`** | Jaminan bebas eksfiltrasi ditegakkan oleh peramban, bukan oleh kepercayaan pada dependensi | Satu *decoder* (HEIC) tidak dapat berjalan | Rute mendeteksi kebijakan dan menjelaskannya, diverifikasi oleh pengujian E2E |
+| **CSP Tanpa `'unsafe-eval'`** | Jaminan bebas eksfiltrasi ditegakkan oleh peramban, bukan oleh kepercayaan pada dependensi | Pustaka berbasis *eval* tidak dapat dipakai, sehingga *decoder* HEIC pertama gugur | *Decoding* dipindah ke modul WASM yang sudah diizinkan kebijakan, diverifikasi oleh konversi E2E |
 
 ### Hal yang akan ditingkatkan untuk skala produksi lanjutan
 
 - Mengintegrasikan **Tesseract.js WASM** untuk ekstraksi teks OCR pada dokumen PDF hasil pemindaian (*scan*).
 - Menerapkan ***subsetting font* WebAssembly** (HarfBuzz / FreeType) untuk mendukung generasi PDF berbasis aksara CJK dan non-Latin.
-- Mengganti ***decoder* HEIC** dengan *build* WASM yang aman terhadap CSP, agar rute tersebut mengonversi alih-alih hanya menjelaskan.
+- Mengganti ***decoder* HEIC** ke `ImageDecoder` WebCodecs pada peramban yang menyediakannya, sehingga modul WASM hanya menjadi cadangan.
 - Memanfaatkan **pengodean perangkat keras WebGPU / WebCodecs** untuk *transcoding* video penuh di sisi klien.
 
 ---

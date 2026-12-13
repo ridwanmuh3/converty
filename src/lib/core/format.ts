@@ -9,6 +9,12 @@ export function extensionOf(name: string): string {
 	return i === -1 ? '' : name.slice(i + 1).toLowerCase();
 }
 
+/** HEIC and HEIF are the same container under two extensions. */
+export function isHeicName(name: string): boolean {
+	const ext = extensionOf(name);
+	return ext === 'heic' || ext === 'heif';
+}
+
 export function baseName(name: string): string {
 	const i = name.lastIndexOf('.');
 	return i <= 0 ? name : name.slice(0, i);

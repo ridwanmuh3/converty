@@ -19,7 +19,7 @@ Nineteen tools that run entirely in the browser. No upload endpoint, no accounts
 | PDF page editor (reorder/rotate/delete/duplicate) | `/pdf-editor` | Pages copied, grid order kept |
 | Compress image | `/compress-image` | Re-encoded, dimensions optional |
 | PDF → JPG | `/pdf-to-jpg` | Rendered pages |
-| HEIC → JPG | `/heic-to-jpg` | Blocked by the page's CSP — explains instead of converting |
+| HEIC → JPG | `/heic-to-jpg` | Re-encoded JPEG from a WASM decoder |
 | Word → PDF | `/word-to-pdf` | Good, not identical |
 | Excel → PDF | `/excel-to-pdf` | Good for tables |
 | PDF → Word | `/pdf-to-word` | Text first, layout second |
@@ -29,7 +29,7 @@ No file-count cap. The caps are client-side, sized to browser memory rather than
 ## Stack
 
 SvelteKit 3 · Svelte 5 (runes) · TypeScript · Tailwind 4 · `@sveltejs/adapter-static` (fully prerendered).
-Client libraries: `pdfjs-dist` (PDF read + render), `jspdf` + `jspdf-autotable` (DOCX/XLSX → PDF), `pdf-lib` (image → PDF, worker-safe), `fflate` (ZIP), `docx` (DOCX write), SheetJS (XLSX), `heic2any` (HEIC input), `mp4box` + WebCodecs (video demux/decode), `lamejs` (MP3 encode).
+Client libraries: `pdfjs-dist` (PDF read + render), `jspdf` + `jspdf-autotable` (DOCX/XLSX → PDF), `pdf-lib` (image → PDF, worker-safe), `fflate` (ZIP), `docx` (DOCX write), SheetJS (XLSX), `libheif-js` (HEIC decode, WASM), `mp4box` + WebCodecs (video demux/decode), `lamejs` (MP3 encode).
 
 Heavy libraries are imported inside each pipeline, and conversion runs in module workers with one entry per family (`src/lib/workers/entries/`). The image tool loads a 3.3 KB worker and never downloads the PDF engine, pdf-lib or the video demuxer; the end-to-end test asserts this and that the worker was actually used.
 
@@ -91,7 +91,7 @@ Cloudflare Pages also works: build command `npm run build`, output directory `bu
 - Audio is capped at 10 minutes and 200 MB decoded; video audio is capped at 30 minutes. MP3 output is re-encoded at 128 kbps, so MP3 → MP3 loses quality.
 - Video audio extraction needs WebCodecs decode support for the clip's codec; unsupported browsers are told, not silently given a broken file.
 - PDF → JPG rasterises text and stops at 50 pages.
-- HEIC cannot be decoded under this site's Content-Security-Policy. `heic2any` compiles its dispatch functions with `new Function`, which `script-src 'self' 'wasm-unsafe-eval'` blocks, so the HEIC routes fail immediately with an explanation rather than converting. JPEG/PNG/WebP input is unaffected.
+- HEIC input is decoded by `libheif-js`, a WASM build with no eval-based glue, so it runs under `script-src 'self' 'wasm-unsafe-eval'`. The ~0.5 MB module is lazy: it downloads on the first HEIC job and is cached afterwards, so it works offline once fetched. The decoder is LGPL-3.0 (unmodified, loaded as a separate `.wasm` asset), unlike the MIT wrappers around it.
 - Image → PDF can combine images into one PDF or keep one PDF per image; combined pages are sized individually and reordering is manual.
 - Images above 16.7 megapixels are scaled down to fit the browser canvas limit, and the page says so.
 - GIF → first frame only; HEIC/AVIF are input-only.
