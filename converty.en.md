@@ -15,13 +15,13 @@ Nineteen file tools running 100% inside the browser: zero server uploads, zero a
 
 > Nineteen file tools running 100% inside the browser: zero server uploads, zero accounts, isolated Web Workers, strict Content Security Policy enforcement, and full offline PWA functionality.
 
-|  |  |
-| --- | --- |
-| **Type** | Portfolio / engineering showcase |
-| **Role** | Solo — manifest design, web worker pipelines, memory scheduler, PWA architecture, test tooling |
-| **Stack** | SvelteKit 3 · Svelte 5 (runes) · TypeScript · Tailwind CSS 4 · Web Workers · WebCodecs · `pdfjs-dist` · `pdf-lib` · `docx` · `jspdf` |
-| **Status** | Production-ready static PWA; fully offline capable, zero server dependencies |
-| **Repo** | [`converty`](https://github.com/ridwanmuh3/converty) |
+|            |                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Type**   | Portfolio / engineering showcase                                                                                                     |
+| **Role**   | Solo — manifest design, web worker pipelines, memory scheduler, PWA architecture, test tooling                                       |
+| **Stack**  | SvelteKit 3 · Svelte 5 (runes) · TypeScript · Tailwind CSS 4 · Web Workers · WebCodecs · `pdfjs-dist` · `pdf-lib` · `docx` · `jspdf` |
+| **Status** | Production-ready static PWA; fully offline capable, zero server dependencies                                                         |
+| **Repo**   | [`converty`](https://github.com/ridwanmuh3/converty)                                                                                 |
 
 ---
 
@@ -41,16 +41,16 @@ The core implementation relies on three structural guarantees:
 
 ### At a glance
 
-| Dimension | Value |
-| --- | --- |
-| Integrated tools | 19 tools across audio, image, document and PDF-page editing |
-| Web Worker entries | 7 isolated worker bundles (`src/lib/workers/entries/`) |
-| Network dependencies | 0 runtime API endpoints; 100% static prerendered assets |
-| Security Policy | Strict CSP (`connect-src 'self'`), zero telemetry, zero 3rd-party scripts |
-| Memory safety cap | 25 MB file limit, 100 MB batch input ceiling |
-| PWA offline budget | Shell precached + 50 MB LRU worker cache cap |
-| Verification suite | 244 E2E Playwright checks, 376 design/SEO audits, 17-pipeline perf and peak-memory gate |
-| Measured main-thread cost | 0 ms longest task on every gated pipeline |
+| Dimension                 | Value                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| Integrated tools          | 19 tools across audio, image, document and PDF-page editing                             |
+| Web Worker entries        | 7 isolated worker bundles (`src/lib/workers/entries/`)                                  |
+| Network dependencies      | 0 runtime API endpoints; 100% static prerendered assets                                 |
+| Security Policy           | Strict CSP (`connect-src 'self'`), zero telemetry, zero 3rd-party scripts               |
+| Memory safety cap         | 25 MB file limit, 100 MB batch input ceiling                                            |
+| PWA offline budget        | Shell precached + 50 MB LRU worker cache cap                                            |
+| Verification suite        | 244 E2E Playwright checks, 376 design/SEO audits, 17-pipeline perf and peak-memory gate |
+| Measured main-thread cost | 0 ms longest task on every gated pipeline                                               |
 
 ### What is intentionally out of scope
 
@@ -118,16 +118,16 @@ Two limits are stated on the page rather than hidden. Non-Latin scripts are refu
 
 ## 3. Tech Stack
 
-| Layer | Technologies | Why it is here |
-| --- | --- | --- |
-| **Frontend & UI** | SvelteKit 3, Svelte 5 (runes), TypeScript, Tailwind CSS 4, `@sveltejs/adapter-static` | High-performance reactive UI using Svelte 5 runes, fully prerendered as static HTML/JS |
-| **State & Declarative Manifest** | Declarative Tool Manifest (`src/lib/tools/`) | Single source of truth for routes, worker routing, file acceptance, SEO, and options |
-| **Worker System** | Web Workers (ES Modules), Vite worker bundle integration | Off-main-thread processing isolating heavy document parsing and media encoding |
-| **PDF Processing** | `pdfjs-dist`, `pdf-lib`, `jspdf`, `jspdf-autotable` | High-fidelity PDF rendering, binary PDF creation, and page-level byte manipulations |
-| **Document Processing** | `docx`, SheetJS (`xlsx`), `fflate` | OOXML parsing, XLSX matrix extraction, DOCX creation, and streaming ZIP compression |
-| **Media & Audio** | WebCodecs API, `mp4box`, `@breezystack/lamejs`, `createImageBitmap`, `libheif-js` | Native browser demuxing and hardware decoding, WASM HEIC decode, and lightweight MP3 encoding |
-| **PWA & Offline** | Service Worker, `scripts/build-sw.mjs` cache manifest generator | Shell precaching and dynamic worker chunk caching capped at 50 MB LRU |
-| **Testing & Audit** | Playwright Chromium, Custom Design/SEO Audit, CPU Calibration Harness | Comprehensive E2E, accessibility, CSP validation, and hardware-calibrated perf gates |
+| Layer                            | Technologies                                                                          | Why it is here                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **Frontend & UI**                | SvelteKit 3, Svelte 5 (runes), TypeScript, Tailwind CSS 4, `@sveltejs/adapter-static` | High-performance reactive UI using Svelte 5 runes, fully prerendered as static HTML/JS        |
+| **State & Declarative Manifest** | Declarative Tool Manifest (`src/lib/tools/`)                                          | Single source of truth for routes, worker routing, file acceptance, SEO, and options          |
+| **Worker System**                | Web Workers (ES Modules), Vite worker bundle integration                              | Off-main-thread processing isolating heavy document parsing and media encoding                |
+| **PDF Processing**               | `pdfjs-dist`, `pdf-lib`, `jspdf`, `jspdf-autotable`                                   | High-fidelity PDF rendering, binary PDF creation, and page-level byte manipulations           |
+| **Document Processing**          | `docx`, SheetJS (`xlsx`), `fflate`                                                    | OOXML parsing, XLSX matrix extraction, DOCX creation, and streaming ZIP compression           |
+| **Media & Audio**                | WebCodecs API, `mp4box`, `@breezystack/lamejs`, `createImageBitmap`, `libheif-js`     | Native browser demuxing and hardware decoding, WASM HEIC decode, and lightweight MP3 encoding |
+| **PWA & Offline**                | Service Worker, `scripts/build-sw.mjs` cache manifest generator                       | Shell precaching and dynamic worker chunk caching capped at 50 MB LRU                         |
+| **Testing & Audit**              | Playwright Chromium, Custom Design/SEO Audit, CPU Calibration Harness                 | Comprehensive E2E, accessibility, CSP validation, and hardware-calibrated perf gates          |
 
 ---
 
@@ -165,25 +165,25 @@ The application operates entirely within the browser sandbox. The main UI thread
 
 ### Worker Ownership & Pipeline Distribution
 
-| Worker Entry | Tools Owned | Underlying Engines | Data Transfer Method |
-| --- | --- | --- | --- |
-| `document.worker.ts` | Word → PDF, Excel → PDF, PDF → Word | `pdfjs-dist`, `jspdf`, `fflate`, `docx`, SheetJS | `ArrayBuffer` transfer |
-| `pdf-edit.worker.ts` | Merge PDF, Split PDF, Watermark, Page numbers, Header/footer, page editor | `pdf-lib` | `ArrayBuffer` transfer |
-| `pdf-image.worker.ts` | PDF → JPG, page-editor thumbnails | `pdfjs-dist`, `OffscreenCanvas`, `fflate` | `Blob` / Transferable Streams |
-| `image-pdf.worker.ts` | Image → PDF, JPG → PDF | `pdf-lib` | `ArrayBuffer` transfer |
-| `image.worker.ts` | Image Converter, Compress Image, HEIC → JPG | `createImageBitmap`, `OffscreenCanvas`, `libheif-js` WASM | Transferable `ImageBitmap` |
-| `audio.worker.ts` | Audio Converter, MP3 Converter | `AudioContext` decoder, `lamejs` MP3 encoder | `Float32Array` buffers |
-| `video.worker.ts` | MP4 → MP3, Video → MP3 | `mp4box`, WebCodecs `AudioDecoder`, `lamejs` | `AudioData` chunks |
-| *Main Thread* | — (every tool runs in a worker) | — | — |
+| Worker Entry          | Tools Owned                                                               | Underlying Engines                                        | Data Transfer Method          |
+| --------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------- |
+| `document.worker.ts`  | Word → PDF, Excel → PDF, PDF → Word                                       | `pdfjs-dist`, `jspdf`, `fflate`, `docx`, SheetJS          | `ArrayBuffer` transfer        |
+| `pdf-edit.worker.ts`  | Merge PDF, Split PDF, Watermark, Page numbers, Header/footer, page editor | `pdf-lib`                                                 | `ArrayBuffer` transfer        |
+| `pdf-image.worker.ts` | PDF → JPG, page-editor thumbnails                                         | `pdfjs-dist`, `OffscreenCanvas`, `fflate`                 | `Blob` / Transferable Streams |
+| `image-pdf.worker.ts` | Image → PDF, JPG → PDF                                                    | `pdf-lib`                                                 | `ArrayBuffer` transfer        |
+| `image.worker.ts`     | Image Converter, Compress Image, HEIC → JPG                               | `createImageBitmap`, `OffscreenCanvas`, `libheif-js` WASM | Transferable `ImageBitmap`    |
+| `audio.worker.ts`     | Audio Converter, MP3 Converter                                            | `AudioContext` decoder, `lamejs` MP3 encoder              | `Float32Array` buffers        |
+| `video.worker.ts`     | MP4 → MP3, Video → MP3                                                    | `mp4box`, WebCodecs `AudioDecoder`, `lamejs`              | `AudioData` chunks            |
+| _Main Thread_         | — (every tool runs in a worker)                                           | —                                                         | —                             |
 
 ### Privacy Enforcement Strategy
 
-| Protection Area | Enforcement Mechanism | Verification Method |
-| --- | --- | --- |
-| **Zero Data Exfiltration** | CSP `connect-src 'self'` | Browser blocks non-origin network requests |
-| **Payload Interception** | Strict HTTP check during E2E | `test/e2e.mjs` asserts 0 POST/PUT requests and 0 request bodies |
-| **Third-Party Tracking** | No analytics, self-hosted fonts | E2E suite verifies 0 third-party domain calls |
-| **Memory Leak Prevention** | Explicit Object URL revocation (`URL.revokeObjectURL`) | Checked after download trigger / job disposal |
+| Protection Area            | Enforcement Mechanism                                  | Verification Method                                             |
+| -------------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
+| **Zero Data Exfiltration** | CSP `connect-src 'self'`                               | Browser blocks non-origin network requests                      |
+| **Payload Interception**   | Strict HTTP check during E2E                           | `test/e2e.mjs` asserts 0 POST/PUT requests and 0 request bodies |
+| **Third-Party Tracking**   | No analytics, self-hosted fonts                        | E2E suite verifies 0 third-party domain calls                   |
+| **Memory Leak Prevention** | Explicit Object URL revocation (`URL.revokeObjectURL`) | Checked after download trigger / job disposal                   |
 
 ### Concurrency & Performance Model
 
@@ -193,13 +193,13 @@ The application operates entirely within the browser sandbox. The main UI thread
 
 ### Failure Handling
 
-| Scenario | Client Handling | User Impact |
-| --- | --- | --- |
-| Memory Ceiling Exceeded | File intake validator rejects payload before conversion | Clear error indicating file exceeds size or page count limits |
-| Missing Audio Codec | WebCodecs capabilities check fails gracefully | Informative prompt requesting unsupported media codec transcode |
-| Scanned PDF Input | Text position check detects zero selectable text | Clear notification that scanned documents require OCR (out of scope) |
-| Worker Crash / OOM | Worker `onerror` handler captures exception and terminates pool | Conversion fails isolatedly; main thread app remains stable |
-| HEIC Under the Shipped CSP | The image worker decodes with a WASM module, which the policy permits (`wasm-unsafe-eval`), and the asset is lazy with its size disclosed | A working conversion on the first visit, offline afterwards |
+| Scenario                   | Client Handling                                                                                                                           | User Impact                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Memory Ceiling Exceeded    | File intake validator rejects payload before conversion                                                                                   | Clear error indicating file exceeds size or page count limits        |
+| Missing Audio Codec        | WebCodecs capabilities check fails gracefully                                                                                             | Informative prompt requesting unsupported media codec transcode      |
+| Scanned PDF Input          | Text position check detects zero selectable text                                                                                          | Clear notification that scanned documents require OCR (out of scope) |
+| Worker Crash / OOM         | Worker `onerror` handler captures exception and terminates pool                                                                           | Conversion fails isolatedly; main thread app remains stable          |
+| HEIC Under the Shipped CSP | The image worker decodes with a WASM module, which the policy permits (`wasm-unsafe-eval`), and the asset is lazy with its size disclosed | A working conversion on the first visit, offline afterwards          |
 
 ---
 
@@ -207,22 +207,22 @@ The application operates entirely within the browser sandbox. The main UI thread
 
 ### Converter Matrix
 
-| Tool | Pipeline Engine | Fidelity Level | Technical Constraints / Trade-offs |
-| --- | --- | --- | --- |
-| **Word → PDF** | `fflate` + OOXML parser → `jsPDF` + `autoTable` | High structural match | WinAnsi font encoding (Latin script only); text boxes dropped; cell images and nested tables render, anything unrenderable is reported |
-| **Excel → PDF** | SheetJS → sheet matrix → `jspdf-autotable` | High table fidelity | Formula values evaluated; charts and images omitted |
-| **PDF → Word** | `pdfjs-dist` spatial heuristics (column gutter detection) → `docx` builder | Structural text recovery | Images omitted; bold/italic inferred from the resolved font name |
-| **PDF → JPG** | `pdfjs-dist` → `OffscreenCanvas` → `fflate` ZIP | High raster fidelity | 50-page maximum cap; text converted to pixels |
-| **JPG / Image → PDF** | `pdf-lib` image embedding | Native quality | 1:1 image page dimensions or A4 fit; metadata stripped |
-| **Merge PDF** | `pdf-lib` page copying | Lossless byte copy | Form fields copied; complex interactive bookmarks flattened |
-| **Split PDF** | `pdf-lib` page extraction | Lossless byte copy | Metadata preserved per extracted subset |
-| **PDF page editor** | lazy `pdfjs-dist` thumbnails → `pdf-lib` write | Lossless page copy | One document per job; page order is output order |
-| **Watermark / Page numbers / Header-footer** | `pdf-lib` text layer | Content untouched | Standard fonts only; image watermarks deferred |
-| **Compress Image** | `createImageBitmap` → `OffscreenCanvas` | Adjustable quality | Canvas max dimension limit (16.7 MP auto-scale down) |
-| **Image Converter** | Canvas `toBlob` re-encoding | High visual fidelity | Animated GIF converts to first frame; EXIF tags stripped |
-| **HEIC → JPG** | `libheif-js` WASM decode → canvas encode | High color fidelity | ~0.5 MB decoder downloaded lazily on the first HEIC job; Live Photos convert the primary image |
-| **MP4 / Video → MP3** | `mp4box` demuxer → WebCodecs → `lamejs` | Selectable bitrate | Requires browser audio codec support; 30-min clip limit |
-| **Audio / MP3 Converter**| `AudioContext` decode → `lamejs` encode | Selectable 64–320 kbps | Audio capped at 10 minutes and 200 MB decoded buffer; >2 channels summed to stereo |
+| Tool                                         | Pipeline Engine                                                            | Fidelity Level           | Technical Constraints / Trade-offs                                                                                                     |
+| -------------------------------------------- | -------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Word → PDF**                               | `fflate` + OOXML parser → `jsPDF` + `autoTable`                            | High structural match    | WinAnsi font encoding (Latin script only); text boxes dropped; cell images and nested tables render, anything unrenderable is reported |
+| **Excel → PDF**                              | SheetJS → sheet matrix → `jspdf-autotable`                                 | High table fidelity      | Formula values evaluated; charts and images omitted                                                                                    |
+| **PDF → Word**                               | `pdfjs-dist` spatial heuristics (column gutter detection) → `docx` builder | Structural text recovery | Images omitted; bold/italic inferred from the resolved font name                                                                       |
+| **PDF → JPG**                                | `pdfjs-dist` → `OffscreenCanvas` → `fflate` ZIP                            | High raster fidelity     | 50-page maximum cap; text converted to pixels                                                                                          |
+| **JPG / Image → PDF**                        | `pdf-lib` image embedding                                                  | Native quality           | 1:1 image page dimensions or A4 fit; metadata stripped                                                                                 |
+| **Merge PDF**                                | `pdf-lib` page copying                                                     | Lossless byte copy       | Form fields copied; complex interactive bookmarks flattened                                                                            |
+| **Split PDF**                                | `pdf-lib` page extraction                                                  | Lossless byte copy       | Metadata preserved per extracted subset                                                                                                |
+| **PDF page editor**                          | lazy `pdfjs-dist` thumbnails → `pdf-lib` write                             | Lossless page copy       | One document per job; page order is output order                                                                                       |
+| **Watermark / Page numbers / Header-footer** | `pdf-lib` text layer                                                       | Content untouched        | Standard fonts only; image watermarks deferred                                                                                         |
+| **Compress Image**                           | `createImageBitmap` → `OffscreenCanvas`                                    | Adjustable quality       | Canvas max dimension limit (16.7 MP auto-scale down)                                                                                   |
+| **Image Converter**                          | Canvas `toBlob` re-encoding                                                | High visual fidelity     | Animated GIF converts to first frame; EXIF tags stripped                                                                               |
+| **HEIC → JPG**                               | `libheif-js` WASM decode → canvas encode                                   | High color fidelity      | ~0.5 MB decoder downloaded lazily on the first HEIC job; Live Photos convert the primary image                                         |
+| **MP4 / Video → MP3**                        | `mp4box` demuxer → WebCodecs → `lamejs`                                    | Selectable bitrate       | Requires browser audio codec support; 30-min clip limit                                                                                |
+| **Audio / MP3 Converter**                    | `AudioContext` decode → `lamejs` encode                                    | Selectable 64–320 kbps   | Audio capped at 10 minutes and 200 MB decoded buffer; >2 channels summed to stereo                                                     |
 
 ### Architectural Design Decisions
 
@@ -233,14 +233,14 @@ The application operates entirely within the browser sandbox. The main UI thread
 
 ## 6. Trade-offs
 
-| Decision | What it buys | What it costs | How it is contained |
-| --- | --- | --- | --- |
-| **100% Client-Side Processing** | Absolute privacy, zero server costs, offline capability | Limited by client device CPU and RAM | Conservative memory caps (25 MB file limit, 100 MB batch ceiling) |
-| **Web Codecs over FFmpeg WASM** | Minimal JS bundle size, fast startup | Dependent on browser codec support | Graceful error prompts on unsupported media codecs |
-| **`jsPDF` Document Engine** | Programmatic PDF creation in workers without UI dialogs | Latin script (WinAnsi) font limit | Explicit user feedback when non-Latin characters are detected |
-| **Single Declarative Manifest** | Unified routing, worker dispatch, and SEO metadata | Rigorous compile-time validation required | Build-time invariant checks assert manifest structure |
-| **Offline Service Worker Cache** | Instant repeat loads without internet connectivity | Storage quota usage up to 50 MB | Automatic LRU worker cache purging capped at 50 MB |
-| **CSP Without `'unsafe-eval'`** | The exfiltration guarantee is enforced by the browser, not by trust in dependencies | Eval-based libraries are unusable, which ruled out the first HEIC decoder | Decoding moved to a WASM module the policy already permits, verified by an E2E conversion |
+| Decision                         | What it buys                                                                        | What it costs                                                             | How it is contained                                                                       |
+| -------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **100% Client-Side Processing**  | Absolute privacy, zero server costs, offline capability                             | Limited by client device CPU and RAM                                      | Conservative memory caps (25 MB file limit, 100 MB batch ceiling)                         |
+| **Web Codecs over FFmpeg WASM**  | Minimal JS bundle size, fast startup                                                | Dependent on browser codec support                                        | Graceful error prompts on unsupported media codecs                                        |
+| **`jsPDF` Document Engine**      | Programmatic PDF creation in workers without UI dialogs                             | Latin script (WinAnsi) font limit                                         | Explicit user feedback when non-Latin characters are detected                             |
+| **Single Declarative Manifest**  | Unified routing, worker dispatch, and SEO metadata                                  | Rigorous compile-time validation required                                 | Build-time invariant checks assert manifest structure                                     |
+| **Offline Service Worker Cache** | Instant repeat loads without internet connectivity                                  | Storage quota usage up to 50 MB                                           | Automatic LRU worker cache purging capped at 50 MB                                        |
+| **CSP Without `'unsafe-eval'`**  | The exfiltration guarantee is enforced by the browser, not by trust in dependencies | Eval-based libraries are unusable, which ruled out the first HEIC decoder | Decoding moved to a WASM module the policy already permits, verified by an E2E conversion |
 
 ### What I would do differently at production scale
 

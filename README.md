@@ -2,27 +2,27 @@
 
 Nineteen tools that run entirely in the browser. No upload endpoint, no accounts, no ads. Installable, and the tools you open keep working offline.
 
-| Tool | Route | Fidelity |
-|---|---|---|
-| Audio converter (MP3/WAV in, MP3/WAV out) | `/audio-converter` | Re-encoded |
-| MP3 converter (MP3/WAV/M4A in) | `/mp3-converter` | Re-encoded |
-| MP4 → MP3 | `/mp4-to-mp3` | Audio only, re-encoded |
-| Video → MP3 (MP4/MOV) | `/video-to-mp3` | Audio only, re-encoded |
-| Image converter (PNG/JPEG/WebP, HEIC in) | `/image-converter` | High |
-| JPG → PDF | `/jpg-to-pdf` | High — image embedded |
-| Image → PDF (PNG/JPEG/WebP/GIF/BMP) | `/image-to-pdf` | High — one PDF or one per image |
-| Merge PDF | `/merge-pdf` | Pages copied, bookmarks dropped |
-| Split PDF | `/split-pdf` | Pages extracted, metadata copied |
-| Watermark PDF | `/watermark-pdf` | Text layer added, content untouched |
-| Page numbers | `/page-numbers-pdf` | Text layer added, content untouched |
-| Header and footer | `/header-footer-pdf` | Text layer added, content untouched |
-| PDF page editor (reorder/rotate/delete/duplicate) | `/pdf-editor` | Pages copied, grid order kept |
-| Compress image | `/compress-image` | Re-encoded, dimensions optional |
-| PDF → JPG | `/pdf-to-jpg` | Rendered pages |
-| HEIC → JPG | `/heic-to-jpg` | Re-encoded JPEG from a WASM decoder |
-| Word → PDF | `/word-to-pdf` | Good, not identical |
-| Excel → PDF | `/excel-to-pdf` | Good for tables |
-| PDF → Word | `/pdf-to-word` | Text first, layout second |
+| Tool                                              | Route                | Fidelity                            |
+| ------------------------------------------------- | -------------------- | ----------------------------------- |
+| Audio converter (MP3/WAV in, MP3/WAV out)         | `/audio-converter`   | Re-encoded                          |
+| MP3 converter (MP3/WAV/M4A in)                    | `/mp3-converter`     | Re-encoded                          |
+| MP4 → MP3                                         | `/mp4-to-mp3`        | Audio only, re-encoded              |
+| Video → MP3 (MP4/MOV)                             | `/video-to-mp3`      | Audio only, re-encoded              |
+| Image converter (PNG/JPEG/WebP, HEIC in)          | `/image-converter`   | High                                |
+| JPG → PDF                                         | `/jpg-to-pdf`        | High — image embedded               |
+| Image → PDF (PNG/JPEG/WebP/GIF/BMP)               | `/image-to-pdf`      | High — one PDF or one per image     |
+| Merge PDF                                         | `/merge-pdf`         | Pages copied, bookmarks dropped     |
+| Split PDF                                         | `/split-pdf`         | Pages extracted, metadata copied    |
+| Watermark PDF                                     | `/watermark-pdf`     | Text layer added, content untouched |
+| Page numbers                                      | `/page-numbers-pdf`  | Text layer added, content untouched |
+| Header and footer                                 | `/header-footer-pdf` | Text layer added, content untouched |
+| PDF page editor (reorder/rotate/delete/duplicate) | `/pdf-editor`        | Pages copied, grid order kept       |
+| Compress image                                    | `/compress-image`    | Re-encoded, dimensions optional     |
+| PDF → JPG                                         | `/pdf-to-jpg`        | Rendered pages                      |
+| HEIC → JPG                                        | `/heic-to-jpg`       | Re-encoded JPEG from a WASM decoder |
+| Word → PDF                                        | `/word-to-pdf`       | Good, not identical                 |
+| Excel → PDF                                       | `/excel-to-pdf`      | Good for tables                     |
+| PDF → Word                                        | `/pdf-to-word`       | Text first, layout second           |
 
 No file-count cap. The caps are client-side, sized to browser memory rather than a server quota: 25 MB per file, 100 MB of input per batch, 200 pages per PDF, 50 pages for PDF → JPG, 10 minutes for audio and 30 minutes for video-to-MP3. Decoded data can need several times the input size, which is why the ceilings are conservative.
 
@@ -53,17 +53,17 @@ The design audit's Lighthouse-style section scans every prerendered page for SEO
 
 ## How the conversions actually work
 
-| Conversion | Method | What is lost |
-|---|---|---|
-| Images | `createImageBitmap` → canvas → `toBlob` | Animation, EXIF, HEIC/AVIF output |
-| DOCX → PDF | Parse OOXML directly (`fflate` + custom layout) → jsPDF block layout + autoTable | Text boxes, tracked changes, exact pagination, un-embedded exotic fonts |
-| XLSX → PDF | SheetJS → matrix → autoTable | Charts, images, fills, print areas |
-| PDF → DOCX | pdf.js text positions → line/paragraph heuristics → `docx` | Images, tables (become paragraphs), fonts, columns |
-| Audio | `AudioContext` decode → 16-bit PCM WAV, or lamejs MP3 at 128 kbps | Metadata, clips over 10 minutes, more than two channels |
-| JPG/PNG/WebP → PDF | `pdf-lib` embeds the image; page is A4, Letter or matched to the image | EXIF orientation; one PDF per image |
-| PDF → JPG | pdf.js renders each page to an `OffscreenCanvas`, then JPEG (ZIP when more than one page) | Text becomes pixels; 50 pages maximum |
-| MP4/MOV → MP3 | mp4box demuxes the audio track, WebCodecs decodes it, lamejs encodes 128 kbps | Video stream, metadata, browsers without the audio codec |
-| Watermark / page numbers / header-footer | `pdf-lib` draws one extra text layer per target page; `split-pdf`'s range parser picks the pages | Standard fonts only (Latin); an existing stamp is never removed |
+| Conversion                               | Method                                                                                           | What is lost                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Images                                   | `createImageBitmap` → canvas → `toBlob`                                                          | Animation, EXIF, HEIC/AVIF output                                       |
+| DOCX → PDF                               | Parse OOXML directly (`fflate` + custom layout) → jsPDF block layout + autoTable                 | Text boxes, tracked changes, exact pagination, un-embedded exotic fonts |
+| XLSX → PDF                               | SheetJS → matrix → autoTable                                                                     | Charts, images, fills, print areas                                      |
+| PDF → DOCX                               | pdf.js text positions → line/paragraph heuristics → `docx`                                       | Images, tables (become paragraphs), fonts, columns                      |
+| Audio                                    | `AudioContext` decode → 16-bit PCM WAV, or lamejs MP3 at 128 kbps                                | Metadata, clips over 10 minutes, more than two channels                 |
+| JPG/PNG/WebP → PDF                       | `pdf-lib` embeds the image; page is A4, Letter or matched to the image                           | EXIF orientation; one PDF per image                                     |
+| PDF → JPG                                | pdf.js renders each page to an `OffscreenCanvas`, then JPEG (ZIP when more than one page)        | Text becomes pixels; 50 pages maximum                                   |
+| MP4/MOV → MP3                            | mp4box demuxes the audio track, WebCodecs decodes it, lamejs encodes 128 kbps                    | Video stream, metadata, browsers without the audio codec                |
+| Watermark / page numbers / header-footer | `pdf-lib` draws one extra text layer per target page; `split-pdf`'s range parser picks the pages | Standard fonts only (Latin); an existing stamp is never removed         |
 
 **Why jsPDF instead of the browser print dialog.** The plan originally used `window.print()` for DOCX/XLSX → PDF. Print produces slightly nicer typography but is interactive: it cannot batch, cannot ZIP, and cannot report per-file progress. Since batching was a hard requirement, the pipeline re-lays-out the document with jsPDF and returns a real Blob. The trade-off is that jsPDF's built-in fonts are WinAnsi-only, so non-Latin text is **rejected with an explanation** instead of being silently corrupted.
 
