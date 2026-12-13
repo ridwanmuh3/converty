@@ -45,7 +45,9 @@
 	}
 
 	async function choose(group: FileGroup, choice: OutputChoice): Promise<void> {
-		const rest = (detectedGroups ?? []).filter((entry) => entry !== group).flatMap((entry) => entry.files);
+		const rest = (detectedGroups ?? [])
+			.filter((entry) => entry !== group)
+			.flatMap((entry) => entry.files);
 		if (rest.length > 0) setWaitingFiles(rest);
 		await openInTool(choice, group.files, notices);
 	}

@@ -53,7 +53,9 @@
 	);
 
 	async function openDocument(files: File[]) {
-		const file = files.find((candidate) => /\.pdf$/i.test(candidate.name) || candidate.type === 'application/pdf');
+		const file = files.find(
+			(candidate) => /\.pdf$/i.test(candidate.name) || candidate.type === 'application/pdf'
+		);
 		if (!file) {
 			error = 'That file is not a PDF. Open a .pdf file to arrange its pages.';
 			return;
@@ -146,12 +148,15 @@
 		const entry = entries[index];
 		if (!entry) return;
 		if (entries.length === 1) {
-			error = 'A PDF needs at least one page. Duplicate or restore pages before deleting the last one.';
+			error =
+				'A PDF needs at least one page. Duplicate or restore pages before deleting the last one.';
 			return;
 		}
 		entries = entries.filter((_, position) => position !== index);
 		removed = [...removed, { entry, index }];
-		announce(`Page ${index + 1} deleted. ${removed.length} ${removed.length === 1 ? 'page' : 'pages'} can be restored.`);
+		announce(
+			`Page ${index + 1} deleted. ${removed.length} ${removed.length === 1 ? 'page' : 'pages'} can be restored.`
+		);
 	}
 
 	function restore() {
@@ -230,7 +235,9 @@
 
 	<header class="mt-4">
 		<div class="flex flex-wrap items-center gap-2">
-			<span class="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-bone text-ink">
+			<span
+				class="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-bone text-ink"
+			>
 				<Icon name="pdf" size={19} />
 			</span>
 			<FidelityBadge fidelity="good" label="Pages copied" />
@@ -258,7 +265,8 @@
 				<h2 id="pages-heading" class="t-heading-md text-ink">Your pages</h2>
 				{#if source}
 					<p class="t-body-sm tabular text-mute">
-						{pageCount} {pageCount === 1 ? 'page' : 'pages'}
+						{pageCount}
+						{pageCount === 1 ? 'page' : 'pages'}
 						{#if removed.length > 0}
 							&middot; {removed.length} removed
 						{/if}
@@ -280,13 +288,16 @@
 
 			{#if source}
 				<p class="t-body-sm mt-2 text-mute">
-					Editing {source.name} &middot; {formatBytes(source.size)}. Opening another PDF replaces it.
+					Editing {source.name} &middot; {formatBytes(source.size)}. Opening another PDF replaces
+					it.
 				</p>
 			{/if}
 
 			{#if error}
 				<div class="alert alert-danger mt-4" role="alert">
-					<span class="mt-0.5 shrink-0 text-ink" aria-hidden="true"><Icon name="alert" size={18} /></span>
+					<span class="mt-0.5 shrink-0 text-ink" aria-hidden="true"
+						><Icon name="alert" size={18} /></span
+					>
 					<p>{error}</p>
 				</div>
 			{/if}
@@ -295,13 +306,17 @@
 
 			{#if opening}
 				<div class="alert alert-info mt-4">
-					<span class="mt-0.5 shrink-0 text-ink" aria-hidden="true"><Icon name="spark" size={18} /></span>
+					<span class="mt-0.5 shrink-0 text-ink" aria-hidden="true"
+						><Icon name="spark" size={18} /></span
+					>
 					<p>Reading the document…</p>
 				</div>
 			{/if}
 
 			{#if entries.length > 0}
-				<div class="mt-5 flex flex-col items-stretch gap-2 border-t border-line pt-5 sm:flex-row sm:flex-wrap sm:items-center">
+				<div
+					class="mt-5 flex flex-col items-stretch gap-2 border-t border-line pt-5 sm:flex-row sm:flex-wrap sm:items-center"
+				>
 					<button type="button" class="btn btn-primary" data-save disabled={busy} onclick={save}>
 						<Icon name="download" size={18} />
 						{busy ? 'Saving…' : 'Save PDF'}
@@ -312,9 +327,7 @@
 						</button>
 					{/if}
 					{#if changed}
-						<p class="t-body-sm text-mute">
-							Order and rotation are applied when you save.
-						</p>
+						<p class="t-body-sm text-mute">Order and rotation are applied when you save.</p>
 					{/if}
 				</div>
 
@@ -434,15 +447,16 @@
 				</ol>
 
 				<p class="t-caption mt-3 text-mute">
-					Drag a card onto another to move it there, or use its arrow buttons. Every control is 44 px,
-					so the whole editor works from the keyboard.
+					Drag a card onto another to move it there, or use its arrow buttons. Every control is 44
+					px, so the whole editor works from the keyboard.
 				</p>
 			{/if}
 
 			{#if result}
 				<div class="mt-4 rounded-[var(--radius-md)] border border-success/40 bg-bone p-4">
 					<p class="t-subtitle text-ink">
-						{pageCount} {pageCount === 1 ? 'page' : 'pages'} saved as one PDF
+						{pageCount}
+						{pageCount === 1 ? 'page' : 'pages'} saved as one PDF
 					</p>
 					<p class="t-body-sm mt-0.5 text-mute">
 						{formatBytes(result.size)} &middot; written in this tab, not uploaded
@@ -467,12 +481,7 @@
 				exactly as they were.
 			</p>
 			<ul class="mt-3 space-y-2">
-				{#each [
-					'One document at a time. To combine several PDFs, use Merge PDF first.',
-					`Rotation adds a quarter turn to the page's own rotation, so a page that already arrived sideways stays upright.`,
-					'Deleting every page is refused: a PDF needs at least one page.',
-					'Password-protected PDFs cannot be opened in the browser.'
-				] as limitation}
+				{#each ['One document at a time. To combine several PDFs, use Merge PDF first.', `Rotation adds a quarter turn to the page's own rotation, so a page that already arrived sideways stays upright.`, 'Deleting every page is refused: a PDF needs at least one page.', 'Password-protected PDFs cannot be opened in the browser.'] as limitation}
 					<li class="t-body-sm flex gap-2 text-body">
 						<span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-stone" aria-hidden="true"></span>
 						{limitation}
@@ -480,8 +489,8 @@
 				{/each}
 			</ul>
 			<p class="t-caption mt-4 border-t border-line pt-3 text-mute">
-				{LIMIT_LINE} &middot; {LIMITS.maxPdfPages} pages per PDF. These caps are enforced in this
-				tab to stay within browser memory — they are not a server quota.
+				{LIMIT_LINE} &middot; {LIMITS.maxPdfPages} pages per PDF. These caps are enforced in this tab
+				to stay within browser memory — they are not a server quota.
 			</p>
 		</aside>
 	</div>

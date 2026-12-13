@@ -1,6 +1,4 @@
 <script lang="ts">
-	import Icon from './Icon.svelte';
-
 	let {
 		title = 'File cannot be converted',
 		message,

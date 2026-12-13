@@ -105,8 +105,7 @@ export async function analyzeDrop(files: File[]): Promise<DropAnalysis> {
 			group = { kind, label: KIND_LABEL[kind], files: [], choices };
 			byKey.set(key, group);
 		} else if (group.kind !== kind) {
-			group.label =
-				IMAGE_KINDS.has(group.kind) && IMAGE_KINDS.has(kind) ? 'Images' : 'Files';
+			group.label = IMAGE_KINDS.has(group.kind) && IMAGE_KINDS.has(kind) ? 'Images' : 'Files';
 		}
 		group.files.push(file);
 	}

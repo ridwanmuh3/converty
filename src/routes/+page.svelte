@@ -27,7 +27,6 @@
 		return registerIntake((files) => universalDrop?.handleFiles(files));
 	});
 
-
 	/** A catalogue card that is a static page rather than a `TOOLS` entry. */
 	type ExtraPage = { slug: string; name: string; tagline: string; icon: IconName };
 
@@ -165,7 +164,10 @@
 	<link rel="canonical" href={canonicalUrl} />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Converty" />
-	<meta property="og:title" content="Converty — convert audio, PDF, Word, Excel and images in your browser" />
+	<meta
+		property="og:title"
+		content="Converty — convert audio, PDF, Word, Excel and images in your browser"
+	/>
 	<meta
 		property="og:description"
 		content="Convert MP3, WAV, MPEG audio, PDF, Word, Excel and images in your browser. No uploads, no account, nothing to install."
@@ -189,7 +191,8 @@
 					<h1 class="t-display-xl mt-5 text-ink">Convert files without uploading them.</h1>
 
 					<p class="t-body-lg mt-4 max-w-[580px] text-body">
-						Convert audio, PDF, Word, Excel and images in this tab. Files are not uploaded for conversion.
+						Convert audio, PDF, Word, Excel and images in this tab. Files are not uploaded for
+						conversion.
 					</p>
 
 					<div class="mt-8 flex flex-wrap gap-3">
@@ -223,7 +226,10 @@
 				</p>
 				<div class="flex flex-wrap gap-2">
 					{#each popular as tool}
-						<a href={`${resolve('/')}${tool.slug}`} class="btn btn-secondary btn-sm flex items-center gap-2">
+						<a
+							href={`${resolve('/')}${tool.slug}`}
+							class="btn btn-secondary btn-sm flex items-center gap-2"
+						>
 							<Icon name={tool.icon} size={16} />
 							<span>{tool.name}</span>
 						</a>
@@ -233,7 +239,10 @@
 		</div>
 	</section>
 
-	<section id="tools" class="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-16 md:px-6 md:py-24 lg:px-8">
+	<section
+		id="tools"
+		class="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-16 md:px-6 md:py-24 lg:px-8"
+	>
 		<div class="max-w-[620px]">
 			<h2 class="t-display-lg text-ink">Pick a converter</h2>
 			<p class="t-body-lg mt-2 text-body">
@@ -271,7 +280,9 @@
 											<p class="t-body-md mt-1 text-body">{tool.tagline}</p>
 										</div>
 
-										<span class="t-body-sm mt-auto inline-flex items-center gap-1 font-semibold text-ink">
+										<span
+											class="t-body-sm mt-auto inline-flex items-center gap-1 font-semibold text-ink"
+										>
 											Open tool
 											<Icon name="arrow-right" size={16} />
 										</span>
@@ -299,7 +310,9 @@
 											<p class="t-body-md mt-1 text-body">{page.tagline}</p>
 										</div>
 
-										<span class="t-body-sm mt-auto inline-flex items-center gap-1 font-semibold text-ink">
+										<span
+											class="t-body-sm mt-auto inline-flex items-center gap-1 font-semibold text-ink"
+										>
 											Open editor
 											<Icon name="arrow-right" size={16} />
 										</span>
@@ -346,14 +359,15 @@
 					<span class="badge badge-neutral">Privacy by architecture</span>
 					<h2 class="t-display-lg mt-4 text-ink">Files stay in this tab during conversion.</h2>
 					<p class="t-body-lg mt-3 max-w-[480px] text-body">
-						Conversion runs in your browser. The page may load its own scripts, but file contents are not sent to a conversion server.
+						Conversion runs in your browser. The page may load its own scripts, but file contents
+						are not sent to a conversion server.
 					</p>
 
 					<div class="card mt-6 p-5">
 						<p class="t-body-sm font-semibold text-ink">Check it yourself</p>
 						<p class="t-body-sm mt-1 text-body">
-							Open DevTools → Network, then convert a file. No request carries your document —
-							only the page’s own scripts load.
+							Open DevTools → Network, then convert a file. No request carries your document — only
+							the page’s own scripts load.
 						</p>
 					</div>
 				</div>
@@ -399,4 +413,3 @@
 </main>
 
 <Footer />
-

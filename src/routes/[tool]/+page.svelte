@@ -105,7 +105,8 @@
 
 	/** True when this batch produces one file instead of one output per input. */
 	const combiningMode = $derived(
-		tool.finalizer === 'merge-pdf' || (tool.finalizer === 'combine-images' && options.mode === 'combined')
+		tool.finalizer === 'merge-pdf' ||
+			(tool.finalizer === 'combine-images' && options.mode === 'combined')
 	);
 	const needsMoreFiles = $derived(queue.jobs.length > 0 && queue.jobs.length < tool.minFiles);
 
@@ -265,7 +266,10 @@
 			const zip = await queue.zipAll();
 			if (zip) downloadBlob(zip.blob, zip.name);
 		} catch {
-			queue.notify('The ZIP could not be created. Try downloading the files individually.', 'danger');
+			queue.notify(
+				'The ZIP could not be created. Try downloading the files individually.',
+				'danger'
+			);
 		} finally {
 			zipBusy = false;
 		}
@@ -274,7 +278,10 @@
 
 <svelte:head>
 	<title>{tool.name} — Converty</title>
-	<meta name="description" content="{tool.tagline} {tool.description} Runs in your browser; no upload." />
+	<meta
+		name="description"
+		content="{tool.tagline} {tool.description} Runs in your browser; no upload."
+	/>
 	<link rel="canonical" href={canonicalUrl} />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Converty" />
@@ -335,7 +342,7 @@
 			<div class="mt-4">
 				<DropZone
 					accept={tool.acceptAttr}
-					acceptedLabel={acceptedLabel}
+					{acceptedLabel}
 					disabled={queue.running}
 					atLimit={queue.totalBytes >= LIMITS.maxTotalBytes}
 					pdfLimit={tool.accept.includes('pdf')}
@@ -365,9 +372,7 @@
 							{waitingCount === 1 ? 'file' : 'files'} from that drop
 							{waitingCount === 1 ? 'needs' : 'need'} a different converter.
 						</p>
-						<a href={resolve('/')} class="btn btn-secondary btn-sm mt-2">
-							Choose for the rest
-						</a>
+						<a href={resolve('/')} class="btn btn-secondary btn-sm mt-2"> Choose for the rest </a>
 					</div>
 				</div>
 			{/if}
@@ -382,7 +387,13 @@
 				<div class="mt-4 rounded-[var(--radius-md)] border border-info/30 bg-bone p-4">
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<span class="t-subtitle font-semibold text-ink flex items-center gap-2">
-							<svg class="h-4 w-4 animate-spin text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+							<svg
+								class="h-4 w-4 animate-spin text-primary"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2.5"
+							>
 								<circle cx="12" cy="12" r="9" opacity="0.25" />
 								<path d="M21 12a9 9 0 0 0-9-9" stroke-linecap="round" />
 							</svg>
@@ -395,8 +406,17 @@
 							{/if}
 						</div>
 					</div>
-					<div class="progress mt-2.5" role="progressbar" aria-valuenow={Math.round(queue.overallProgress * 100)} aria-valuemin="0" aria-valuemax="100">
-						<div class="progress-fill" style="width: {Math.max(2, queue.overallProgress * 100)}%"></div>
+					<div
+						class="progress mt-2.5"
+						role="progressbar"
+						aria-valuenow={Math.round(queue.overallProgress * 100)}
+						aria-valuemin="0"
+						aria-valuemax="100"
+					>
+						<div
+							class="progress-fill"
+							style="width: {Math.max(2, queue.overallProgress * 100)}%"
+						></div>
 					</div>
 				</div>
 			{/if}
@@ -455,13 +475,17 @@
 					</ul>
 				</div>
 
-				<div class="mt-5 flex flex-col items-stretch gap-2 border-t border-line pt-5 sm:flex-row sm:flex-wrap sm:items-center">
+				<div
+					class="mt-5 flex flex-col items-stretch gap-2 border-t border-line pt-5 sm:flex-row sm:flex-wrap sm:items-center"
+				>
 					{#if queue.running || queue.queuedCount > 0}
 						<button
 							type="button"
 							class="btn btn-primary hidden sm:inline-flex"
 							data-convert
-							disabled={queue.running || queue.queuedCount === 0 || queue.jobs.length < tool.minFiles}
+							disabled={queue.running ||
+								queue.queuedCount === 0 ||
+								queue.jobs.length < tool.minFiles}
 							onclick={() => queue.run({ ...options })}
 						>
 							{#if queue.running}
@@ -498,13 +522,22 @@
 					{/if}
 
 					{#if queue.doneJobs.length > 0 && queue.queuedCount === 0 && !queue.running}
-						<button type="button" class="btn btn-secondary" onclick={() => queue.rerun({ ...options })}>
+						<button
+							type="button"
+							class="btn btn-secondary"
+							onclick={() => queue.rerun({ ...options })}
+						>
 							Re-run with new settings
 						</button>
 					{/if}
 
 					{#if queue.doneJobs.length > 1 && !combiningMode}
-						<button type="button" class="btn btn-secondary" onclick={downloadZip} disabled={zipBusy}>
+						<button
+							type="button"
+							class="btn btn-secondary"
+							onclick={downloadZip}
+							disabled={zipBusy}
+						>
 							<Icon name="download" size={18} />
 							{zipBusy ? 'Zipping…' : `Download all (${queue.doneJobs.length})`}
 						</button>
@@ -540,12 +573,7 @@
 			{/if}
 
 			{#if queue.doneJobs.length > 0}
-				<div
-					class="alert alert-success mt-4"
-					role="status"
-					tabindex="-1"
-					bind:this={summaryEl}
-				>
+				<div class="alert alert-success mt-4" role="status" tabindex="-1" bind:this={summaryEl}>
 					<span class="mt-0.5 shrink-0 text-success"><Icon name="check" size={18} /></span>
 					<p>
 						{queue.doneJobs.length} of {queue.jobs.length} converted.
@@ -612,8 +640,9 @@
 				{/each}
 			</ul>
 			<p class="t-caption mt-4 border-t border-line pt-3 text-mute">
-				{LIMIT_LINE}{tool.accept.includes('pdf') ? ` · ${LIMITS.maxPdfPages} pages per PDF` : ''}. These
-				caps are enforced in this tab to stay within browser memory — they are not a server quota.
+				{LIMIT_LINE}{tool.accept.includes('pdf') ? ` · ${LIMITS.maxPdfPages} pages per PDF` : ''}.
+				These caps are enforced in this tab to stay within browser memory — they are not a server
+				quota.
 			</p>
 		</aside>
 	</div>

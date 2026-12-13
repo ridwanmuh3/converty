@@ -11,9 +11,7 @@ export async function openPdf(file: File) {
 	} catch (error) {
 		const message = error instanceof Error ? error.message : '';
 		if (/encrypt|password/i.test(message)) {
-			throw new Error(
-				`“${file.name}” is password-protected. Remove the password, then try again.`
-			);
+			throw new Error(`“${file.name}” is password-protected. Remove the password, then try again.`);
 		}
 		throw new Error(
 			`“${file.name}” could not be opened as a PDF. It may be damaged or use an unsupported feature.`
@@ -39,7 +37,9 @@ export function parseRanges(input: string, totalPages: number): RangeSpec[] {
 		if (!text) continue;
 		const match = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(text);
 		if (!match) {
-			throw new Error(`“${text}” is not a page range. Use numbers like 2 or 4-7, separated by commas.`);
+			throw new Error(
+				`“${text}” is not a page range. Use numbers like 2 or 4-7, separated by commas.`
+			);
 		}
 		const start = Number(match[1]);
 		const end = match[2] ? Number(match[2]) : start;

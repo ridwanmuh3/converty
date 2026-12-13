@@ -57,7 +57,7 @@ export async function openPdfPreview(blob: Blob): Promise<PdfPagePreviewSession>
 		// Rendering reuses one canvas, so callers must not run two renders at once.
 		async render(pageIndex, options = {}) {
 			const maxWidth = options.maxWidth ?? 360;
-			const extra = ((options.rotation ?? 0) % 360 + 360) % 360;
+			const extra = (((options.rotation ?? 0) % 360) + 360) % 360;
 			if (closed) throw new Error('The preview was closed.');
 			if (pageIndex < 0 || pageIndex >= doc.numPages) {
 				throw new Error('That page is not in this document.');

@@ -24,8 +24,7 @@ export default defineTool({
 	arity: 'single',
 	copy: {
 		tagline: 'MP3, WAV and MPEG audio — convert locally.',
-		description:
-			'Convert MP3, MPEG audio and WAV files to MP3 or WAV, entirely in your browser.',
+		description: 'Convert MP3, MPEG audio and WAV files to MP3 or WAV, entirely in your browser.',
 		fidelity: 'fair',
 		fidelityTitle: 'Re-encoded audio',
 		fidelityNote: `WAV output is uncompressed PCM. MP3 output is re-encoded at the bitrate you pick (${OUTPUT.mp3BitrateKbps} kbps by default); converting MP3 to MP3 loses quality. Metadata is not retained.`,

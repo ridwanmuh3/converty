@@ -171,7 +171,9 @@
 				<span>{formatBytes(job.file.size)} &rarr; {formatBytes(job.resultSize)}</span>
 				{#if job.deltaPercent !== undefined}
 					<span
-						class="badge {job.deltaPercent <= 0 ? 'badge-success' : 'badge-neutral'} tabular text-xs"
+						class="badge {job.deltaPercent <= 0
+							? 'badge-success'
+							: 'badge-neutral'} tabular text-xs"
 					>
 						{job.deltaPercent > 0 ? `+${job.deltaPercent}%` : `${job.deltaPercent}%`}
 					</span>
@@ -267,7 +269,9 @@
 		{/if}
 	</div>
 
-	<div class="flex w-full flex-wrap items-center justify-end gap-1 pl-8 sm:w-auto sm:shrink-0 sm:pl-0">
+	<div
+		class="flex w-full flex-wrap items-center justify-end gap-1 pl-8 sm:w-auto sm:shrink-0 sm:pl-0"
+	>
 		{#if canReorder}
 			<div class="flex items-center gap-0.5" role="group" aria-label="Order of {job.file.name}">
 				<span class="t-caption tabular w-5 text-center text-mute">{position + 1}</span>

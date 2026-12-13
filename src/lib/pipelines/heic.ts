@@ -1,4 +1,3 @@
-import { isHeicName } from '#lib/core/format';
 import { LIMITS, OUTPUT } from '#lib/core/limits';
 import type { Converter } from '#lib/core/types';
 import { createCanvas, encodeCanvas, throwIfAborted } from './image';

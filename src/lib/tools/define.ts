@@ -51,7 +51,9 @@ export function defineTool(input: ToolDefInput): ToolDef {
 		throw new Error(`Tool ${input.slug} must specify an output extension`);
 	}
 
-	const normalizedExtensions = input.input.extensions.map((ext) => ext.replace(/^\./, '').toLowerCase());
+	const normalizedExtensions = input.input.extensions.map((ext) =>
+		ext.replace(/^\./, '').toLowerCase()
+	);
 	const acceptAttr = input.input.acceptAttr ?? deriveAcceptAttr(normalizedExtensions);
 
 	const memoryWeight = input.memoryWeight ?? 1;

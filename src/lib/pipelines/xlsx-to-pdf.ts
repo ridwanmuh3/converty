@@ -50,7 +50,9 @@ export const convertXlsxToPdf: Converter = async (file, ctx) => {
 		for (const row of sheet.rows) for (const cell of row) assertLatin(cell, file.name);
 	}
 
-	const widest = Math.max(...usable.map((sheet) => Math.max(...sheet.rows.map((row) => row.length))));
+	const widest = Math.max(
+		...usable.map((sheet) => Math.max(...sheet.rows.map((row) => row.length)))
+	);
 	const orientation =
 		ctx.options.orientation === 'portrait' || ctx.options.orientation === 'landscape'
 			? ctx.options.orientation

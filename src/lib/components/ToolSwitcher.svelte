@@ -124,7 +124,8 @@
 		activeIndex = Math.min(flat.length - 1, Math.max(0, activeIndex + delta));
 		void tick().then(() => {
 			const entry = flat[activeIndex];
-			if (entry) document.getElementById(optionId(entry.slug))?.scrollIntoView({ block: 'nearest' });
+			if (entry)
+				document.getElementById(optionId(entry.slug))?.scrollIntoView({ block: 'nearest' });
 		});
 	}
 

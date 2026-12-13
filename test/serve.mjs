@@ -30,10 +30,13 @@ export function startServer(port = 4173, base = undefined) {
 
 		// GitHub Pages strips the project-site prefix before resolving files.
 		if (basePath && pathname === basePath) pathname = '/';
-		else if (basePath && pathname.startsWith(`${basePath}/`)) pathname = pathname.slice(basePath.length);
+		else if (basePath && pathname.startsWith(`${basePath}/`))
+			pathname = pathname.slice(basePath.length);
 
 		const candidates =
-			pathname === '/' ? ['/index.html'] : [pathname, `${pathname}.html`, join(pathname, 'index.html')];
+			pathname === '/'
+				? ['/index.html']
+				: [pathname, `${pathname}.html`, join(pathname, 'index.html')];
 
 		const candidates404 = ['404.html'];
 

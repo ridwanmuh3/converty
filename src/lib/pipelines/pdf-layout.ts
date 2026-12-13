@@ -149,7 +149,8 @@ function split(items: PdfTextItem[], cuts: number[]): PdfTextItem[][] {
  */
 function columnBands(page: PdfPageText, items: PdfTextItem[]): PdfTextItem[][] | null {
 	const body = median(items.map((item) => item.fontHeight));
-	const textSpan = Math.max(...items.map((item) => item.y)) - Math.min(...items.map((item) => item.y));
+	const textSpan =
+		Math.max(...items.map((item) => item.y)) - Math.min(...items.map((item) => item.y));
 	const pools: [PdfTextItem[], number][] = [
 		[items, body * 1.5],
 		[items.filter((item) => item.fontHeight <= body * 1.12), body * 1.5],

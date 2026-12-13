@@ -1,13 +1,4 @@
 import { LIMITS } from '#lib/core/limits';
-import type { PDFPageProxy } from 'pdfjs-dist';
-
-/** The subset of pdf.js's font object that names the typeface, all off the public `commonObjs` store. */
-interface PdfFontName {
-	loadedName?: string;
-	extra?: { name?: string };
-	systemFontInfo?: { baseFontName?: string };
-	clearData?: () => void;
-}
 
 export interface PdfTextItem {
 	text: string;
@@ -40,25 +31,6 @@ async function loadPdfjs() {
 	return pdfjs;
 }
 
-/** PostScript name of the typeface behind each pdf.js font id, so bold/italic survive into the output. */
-async function resolveFontNames(page: PDFPageProxy, ids: string[], cache: Map<string, string>): Promise<void> {
-	const missing = ids.filter((id) => !cache.has(id));
-	if (!missing.length) return;
-	// pdf.js only ships the font objects to this thread while building the operator
-	// list, so resolve lazily: pages that reuse an already-named font cost nothing.
-	try {
-		await page.getOperatorList();
-	} catch {
-		// A page we cannot parse still yields text; those runs just have no name.
-	}
-	for (const id of ids) {
-		if (cache.has(id)) continue;
-		const font = page.commonObjs.has(id) ? (page.commonObjs.get(id) as PdfFontName | null) : null;
-		cache.set(id, font?.extra?.name ?? font?.systemFontInfo?.baseFontName ?? font?.loadedName ?? id);
-		font?.clearData?.();
-	}
-}
-
 export async function readPdfText(
 	file: File,
 	onProgress: (fraction: number) => void,
@@ -81,9 +53,7 @@ export async function readPdfText(
 	} catch (error) {
 		const name = error instanceof Error ? error.name : '';
 		if (name === 'PasswordException') {
-			throw new Error(
-				`“${file.name}” is password-protected. Remove the password, then try again.`
-			);
+			throw new Error(`“${file.name}” is password-protected. Remove the password, then try again.`);
 		}
 		throw new Error(
 			`“${file.name}” could not be opened as a PDF. It may be damaged or use an unsupported feature.`
@@ -118,7 +88,8 @@ export async function readPdfText(
 				if (!('str' in item) || !item.str) continue;
 				const [, , c, d, x, y] = item.transform;
 				const fontHeight = Math.hypot(c, d) || item.height || 10;
-				const fontKey = 'fontName' in item ? String((item as { fontName?: string }).fontName ?? '') : '';
+				const fontKey =
+					'fontName' in item ? String((item as { fontName?: string }).fontName ?? '') : '';
 				const fontName = styles?.[fontKey]?.fontFamily ?? fontKey;
 				items.push({
 					text: item.str,
@@ -152,6 +123,7 @@ export async function readPdfText(
 /** jsPDF's built-in fonts are WinAnsi-only; refuse text we would silently corrupt. */
 export function assertLatin(text: string, sourceName: string): void {
 	const unsupported = text.match(
+		// eslint-disable-next-line no-control-regex -- \u0000-\u00FF is the WinAnsi range itself, not a control-char mistake
 		/[^\u0000-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AC\u2122\u00A0]/
 	);
 	if (unsupported) {

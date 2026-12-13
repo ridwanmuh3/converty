@@ -19,7 +19,8 @@
 					<span class="t-subtitle text-ink">Converty</span>
 				</div>
 				<p class="t-body-md mt-3 max-w-[320px] text-body">
-					Files are converted in your browser, without uploading them for processing. Size caps keep the tab within memory.
+					Files are converted in your browser, without uploading them for processing. Size caps keep
+					the tab within memory.
 				</p>
 			</div>
 
@@ -28,7 +29,9 @@
 				<ul class="mt-3 space-y-2">
 					{#each TOOLS as tool}
 						<li>
-							<a class="t-body-sm text-body hover:text-ink" href={`${resolve('/')}${tool.slug}`}>{tool.name}</a>
+							<a class="t-body-sm text-body hover:text-ink" href={`${resolve('/')}${tool.slug}`}
+								>{tool.name}</a
+							>
 						</li>
 					{/each}
 				</ul>
@@ -37,9 +40,13 @@
 			<div>
 				<h2 class="t-body-sm font-semibold text-ink">Good to know</h2>
 				<ul class="mt-3 space-y-2">
-				<li><a class="t-body-sm text-body hover:text-ink" href={resolve('/#privacy')}>Privacy</a></li>
-				<li><a class="t-body-sm text-body hover:text-ink" href={resolve('/#limits')}>Limits</a></li>
-				<li><a class="t-body-sm text-body hover:text-ink" href={resolve('/#faq')}>FAQ</a></li>
+					<li>
+						<a class="t-body-sm text-body hover:text-ink" href={resolve('/#privacy')}>Privacy</a>
+					</li>
+					<li>
+						<a class="t-body-sm text-body hover:text-ink" href={resolve('/#limits')}>Limits</a>
+					</li>
+					<li><a class="t-body-sm text-body hover:text-ink" href={resolve('/#faq')}>FAQ</a></li>
 				</ul>
 			</div>
 		</div>

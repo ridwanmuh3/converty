@@ -33,7 +33,15 @@ await mkdir(out, { recursive: true });
 	try {
 		const run = (args) =>
 			execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: 'ignore' });
-		run(['-f', 'lavfi', '-i', 'color=c=orange:s=1200x800', '-frames:v', '1', join(out, 'photo.jpg')]);
+		run([
+			'-f',
+			'lavfi',
+			'-i',
+			'color=c=orange:s=1200x800',
+			'-frames:v',
+			'1',
+			join(out, 'photo.jpg')
+		]);
 		// A noisy image has real detail, so compression has something to remove.
 		run([
 			'-f',
@@ -128,7 +136,10 @@ await mkdir(out, { recursive: true });
 		'apart, because interleaving them turns two tidy',
 		'paragraphs into one unreadable run of sentences.',
 		'',
-		...Array.from({ length: 6 }, (_, index) => `The commentary continues at line ${index + 1} below.`)
+		...Array.from(
+			{ length: 6 },
+			(_, index) => `The commentary continues at line ${index + 1} below.`
+		)
 	];
 	const right = [
 		'Revenue rose by eleven percent against a flat',
@@ -463,7 +474,11 @@ await mkdir(out, { recursive: true });
 						children: [
 							new Paragraph({
 								children: [
-									new ImageRun({ type: 'png', data: png, transformation: { width: 60, height: 30 } }),
+									new ImageRun({
+										type: 'png',
+										data: png,
+										transformation: { width: 60, height: 30 }
+									}),
 									new TextRun('Company logo')
 								]
 							})
@@ -508,7 +523,11 @@ await mkdir(out, { recursive: true });
 					new Paragraph({ text: 'Undecodable image ahead' }),
 					new Paragraph({
 						children: [
-							new ImageRun({ type: 'png', data: broken, transformation: { width: 120, height: 80 } })
+							new ImageRun({
+								type: 'png',
+								data: broken,
+								transformation: { width: 120, height: 80 }
+							})
 						]
 					}),
 					new Paragraph({ text: 'Text after the image' })
@@ -643,7 +662,8 @@ function solidPng(width, height, [red, green, blue]) {
 	wav.writeUInt16LE(16, 34);
 	wav.write('data', 36);
 	wav.writeUInt32LE(length * 2, 40);
-	for (let i = 0; i < length; i++) wav.writeInt16LE(Math.round(Math.sin(i * 440 * 2 * Math.PI / rate) * 8000), 44 + i * 2);
+	for (let i = 0; i < length; i++)
+		wav.writeInt16LE(Math.round(Math.sin((i * 440 * 2 * Math.PI) / rate) * 8000), 44 + i * 2);
 	await writeFile(join(out, 'tone.wav'), wav);
 }
 
@@ -666,7 +686,7 @@ function solidPng(width, height, [red, green, blue]) {
 	data.writeUInt32LE(length * 4, 40);
 	for (let i = 0; i < length; i++) {
 		data.writeInt16LE(0, 44 + i * 4);
-		data.writeInt16LE(Math.round(Math.sin(i * 440 * 2 * Math.PI / rate) * 8000), 46 + i * 4);
+		data.writeInt16LE(Math.round(Math.sin((i * 440 * 2 * Math.PI) / rate) * 8000), 46 + i * 4);
 	}
 	await writeFile(join(out, 'tone-right-only.wav'), data);
 }
@@ -692,7 +712,7 @@ function solidPng(width, height, [red, green, blue]) {
 	data.write('data', 36);
 	data.writeUInt32LE(length * channels * 2, 40);
 	for (let i = 0; i < length; i++) {
-		const value = Math.round(Math.sin(i * 440 * 2 * Math.PI / rate) * 8000);
+		const value = Math.round(Math.sin((i * 440 * 2 * Math.PI) / rate) * 8000);
 		for (let channel = 0; channel < channels; channel++) {
 			data.writeInt16LE(channel === 2 ? value : 0, 44 + (i * channels + channel) * 2);
 		}
@@ -721,7 +741,7 @@ function solidPng(width, height, [red, green, blue]) {
 	data.write('data', 36);
 	data.writeUInt32LE(length * 2, 40);
 	for (let i = 0; i < length; i++) {
-		data.writeInt16LE(Math.round(Math.sin(i * 440 * 2 * Math.PI / rate) * 8000), 44 + i * 2);
+		data.writeInt16LE(Math.round(Math.sin((i * 440 * 2 * Math.PI) / rate) * 8000), 44 + i * 2);
 	}
 	await writeFile(join(out, 'tone-96k.wav'), data);
 }

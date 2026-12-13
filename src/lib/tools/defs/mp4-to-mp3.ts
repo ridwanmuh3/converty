@@ -23,7 +23,8 @@ export default defineTool({
 	arity: 'single',
 	copy: {
 		tagline: 'Pull the audio out of an MP4 or MOV.',
-		description: 'Extract the audio track from an MP4 or MOV file and save it as MP3, without uploading the video.',
+		description:
+			'Extract the audio track from an MP4 or MOV file and save it as MP3, without uploading the video.',
 		fidelity: 'fair',
 		fidelityTitle: 'Audio only, re-encoded',
 		fidelityNote: `Video is discarded. The audio track is decoded and re-encoded at ${OUTPUT.mp3BitrateKbps} kbps; metadata and multi-channel audio are not preserved.`,

@@ -60,7 +60,13 @@ export function encodeMp3InWorker(
 		};
 
 		const onMessage = (event: MessageEvent) => {
-			const message = event.data as { type: string; id: number; value?: number; bytes?: ArrayBuffer; message?: string };
+			const message = event.data as {
+				type: string;
+				id: number;
+				value?: number;
+				bytes?: ArrayBuffer;
+				message?: string;
+			};
 			if (message.id !== id) return;
 			if (message.type === 'progress') {
 				onProgress(message.value ?? 0);

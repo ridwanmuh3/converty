@@ -23,10 +23,12 @@ export default defineTool({
 	arity: 'single',
 	copy: {
 		tagline: 'One JPEG, one clean PDF page.',
-		description: 'Wrap a JPEG in a PDF page sized to A4 or Letter, or matched to the image. The picture is embedded, not re-compressed.',
+		description:
+			'Wrap a JPEG in a PDF page sized to A4 or Letter, or matched to the image. The picture is embedded, not re-compressed.',
 		fidelity: 'good',
 		fidelityTitle: 'Image embedded as-is',
-		fidelityNote: 'The original JPEG bytes are embedded, so image quality is unchanged. Each file becomes its own PDF; a batch downloads as a ZIP.',
+		fidelityNote:
+			'The original JPEG bytes are embedded, so image quality is unchanged. Each file becomes its own PDF; a batch downloads as a ZIP.',
 		limitations: [
 			'Each image becomes a separate PDF — use Image to PDF for multi-page output per file.',
 			`PDF page size is fixed at conversion time; margins are ${OUTPUT.pdfMarginPt} pt on A4 and Letter.`,

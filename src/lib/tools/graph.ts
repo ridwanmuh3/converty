@@ -60,7 +60,8 @@ export function outputChoicesFor(kind: FileKind, ext: string, tools: ToolDef[]):
 		if (ext && tool.input.extensions.length > 0 && !tool.input.extensions.includes(ext)) continue;
 
 		const format = tool.options.find(
-			(option) => option.key === 'format' && option.type === 'select' && (option.choices?.length ?? 0) > 0
+			(option) =>
+				option.key === 'format' && option.type === 'select' && (option.choices?.length ?? 0) > 0
 		);
 
 		const candidates = format
@@ -180,7 +181,11 @@ export function validateManifestInvariants(tools: ToolDef[]): void {
 		}
 
 		// Output validation
-		if (!tool.output.ext || tool.output.ext.startsWith('.') || tool.output.ext !== tool.output.ext.toLowerCase()) {
+		if (
+			!tool.output.ext ||
+			tool.output.ext.startsWith('.') ||
+			tool.output.ext !== tool.output.ext.toLowerCase()
+		) {
 			throw new Error(`Tool ${tool.slug} has invalid output extension "${tool.output.ext}".`);
 		}
 		if (!tool.output.mime || !tool.output.label) {
@@ -201,11 +206,15 @@ export function validateManifestInvariants(tools: ToolDef[]): void {
 			// one default that may be blank. Everything else must carry a value.
 			const blankButAllowed = opt.type === 'text' && opt.defaultValue === '';
 			if (!opt.key || !opt.label || (!opt.defaultValue && !blankButAllowed)) {
-				throw new Error(`Tool ${tool.slug} has an invalid option missing key, label, or defaultValue.`);
+				throw new Error(
+					`Tool ${tool.slug} has an invalid option missing key, label, or defaultValue.`
+				);
 			}
 			if (opt.type === 'select') {
 				if (!opt.choices || opt.choices.length === 0) {
-					throw new Error(`Tool ${tool.slug} option "${opt.key}" is select type but has no choices.`);
+					throw new Error(
+						`Tool ${tool.slug} option "${opt.key}" is select type but has no choices.`
+					);
 				}
 				const hasDefault = opt.choices.some((c) => c.value === opt.defaultValue);
 				if (!hasDefault) {

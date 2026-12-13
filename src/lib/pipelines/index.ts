@@ -1,4 +1,4 @@
-import { extensionOf, isHeicName } from '#lib/core/format';
+import { isHeicName } from '#lib/core/format';
 import type { Converter } from '#lib/core/types';
 import { getTool, TOOLS } from '#lib/tools';
 
@@ -20,7 +20,9 @@ export async function loadConverter(slug: string): Promise<Converter> {
 			// HEIC has its own decoder, but it is the same worker: the split is by
 			// file, not by thread, so a dropped .heic never needs the main thread.
 			return async (file, ctx) =>
-				isHeicName(file.name) ? (await import('./heic')).convertHeic(file, ctx) : convertImage(file, ctx);
+				isHeicName(file.name)
+					? (await import('./heic')).convertHeic(file, ctx)
+					: convertImage(file, ctx);
 		}
 		case 'heic':
 			return (await import('./heic')).convertHeic;

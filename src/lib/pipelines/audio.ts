@@ -16,16 +16,16 @@ const MAX_DECODED_BYTES = LIMITS.maxDecodedAudioBytes;
 function detectSampleRate(bytes: Uint8Array): number | null {
 	try {
 		// RIFF/WAVE: walk chunks until `fmt `.
-		if (
-			bytes[0] === 0x52 &&
-			bytes[1] === 0x49 &&
-			bytes[2] === 0x46 &&
-			bytes[3] === 0x46
-		) {
+		if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
 			const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 			let offset = 12;
 			while (offset + 16 <= bytes.length) {
-				const id = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+				const id = String.fromCharCode(
+					bytes[offset],
+					bytes[offset + 1],
+					bytes[offset + 2],
+					bytes[offset + 3]
+				);
 				const size = view.getUint32(offset + 4, true);
 				if (id === 'fmt ') return view.getUint32(offset + 12, true);
 				offset += 8 + size + (size % 2);
@@ -122,7 +122,11 @@ function wav(mix: StereoMix, sampleRate: number): Blob {
 	for (let i = 0; i < length; i++) {
 		for (const channel of samples) {
 			const value = Math.max(-1, Math.min(1, channel[i]));
-			view.setInt16(offset, value < 0 ? Math.round(value * 32768) : Math.round(value * 32767), true);
+			view.setInt16(
+				offset,
+				value < 0 ? Math.round(value * 32768) : Math.round(value * 32767),
+				true
+			);
 			offset += 2;
 		}
 	}
@@ -168,7 +172,8 @@ function stereoMix(buffer: AudioBuffer): StereoMix {
 
 export const convertAudio: Converter = async (file, ctx) => {
 	const format = ctx.options.format ?? 'mp3';
-	if (format !== 'mp3' && format !== 'wav') throw new Error('Choose MP3 or WAV as the output format.');
+	if (format !== 'mp3' && format !== 'wav')
+		throw new Error('Choose MP3 or WAV as the output format.');
 	if (ctx.signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
 	const bitrateKbps = parseBitrateKbps(ctx.options.bitrate);
@@ -182,7 +187,9 @@ export const convertAudio: Converter = async (file, ctx) => {
 		try {
 			decoded = await context.decodeAudioData(sourceBytes);
 		} catch {
-			throw new Error(`“${file.name}” could not be decoded by this browser. Try a supported MP3, MPEG audio, or PCM WAV file.`);
+			throw new Error(
+				`“${file.name}” could not be decoded by this browser. Try a supported MP3, MPEG audio, or PCM WAV file.`
+			);
 		}
 		if (ctx.signal.aborted) throw new DOMException('Aborted', 'AbortError');
 		if (!decoded.length || !decoded.numberOfChannels) {

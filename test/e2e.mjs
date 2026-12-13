@@ -53,7 +53,12 @@ async function mp3Header(path) {
 		const table = version === 3 ? MPEG_BITRATES[1] : MPEG_BITRATES[2];
 		const kbps = table[(bytes[i + 2] >> 4) & 0x0f];
 		if (kbps) {
-			return { kbps, version, offset: i, sampleRate: MPEG_RATES[version]?.[(bytes[i + 2] >> 2) & 0x03] ?? 0 };
+			return {
+				kbps,
+				version,
+				offset: i,
+				sampleRate: MPEG_RATES[version]?.[(bytes[i + 2] >> 2) & 0x03] ?? 0
+			};
 		}
 	}
 	return null;
@@ -61,16 +66,19 @@ async function mp3Header(path) {
 
 /** Peak amplitude of an audio file, decoded by the same browser that produced it. */
 const audioPeak = async (path) =>
-	page.evaluate(async (base64) => {
-		const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-		const buffer = await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(bytes.buffer);
-		let peak = 0;
-		for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
-			const data = buffer.getChannelData(channel);
-			for (let i = 0; i < data.length; i += 1) peak = Math.max(peak, Math.abs(data[i]));
-		}
-		return { peak, channels: buffer.numberOfChannels, duration: buffer.duration };
-	}, (await readFile(path)).toString('base64'));
+	page.evaluate(
+		async (base64) => {
+			const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+			const buffer = await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(bytes.buffer);
+			let peak = 0;
+			for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+				const data = buffer.getChannelData(channel);
+				for (let i = 0; i < data.length; i += 1) peak = Math.max(peak, Math.abs(data[i]));
+			}
+			return { peak, channels: buffer.numberOfChannels, duration: buffer.duration };
+		},
+		(await readFile(path)).toString('base64')
+	);
 
 /**
  * Duration and pitch of an audio file, read through the browser's own decoder.
@@ -78,31 +86,37 @@ const audioPeak = async (path) =>
  * enough to catch a track played at the wrong sample rate.
  */
 const audioShape = async (path) =>
-	page.evaluate(async (base64) => {
-		const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-		const buffer = await new OfflineAudioContext(2, 1, 48_000).decodeAudioData(bytes.buffer);
-		const data = buffer.getChannelData(0);
-		const from = Math.floor(data.length * 0.3);
-		const to = Math.floor(data.length * 0.7);
-		let crossings = 0;
-		for (let i = from + 1; i < to; i += 1) {
-			if (data[i - 1] < 0 !== data[i] < 0) crossings += 1;
-		}
-		return {
-			duration: buffer.duration,
-			hertz: Math.round(crossings / 2 / ((to - from) / buffer.sampleRate))
-		};
-	}, (await readFile(path)).toString('base64'));
+	page.evaluate(
+		async (base64) => {
+			const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+			const buffer = await new OfflineAudioContext(2, 1, 48_000).decodeAudioData(bytes.buffer);
+			const data = buffer.getChannelData(0);
+			const from = Math.floor(data.length * 0.3);
+			const to = Math.floor(data.length * 0.7);
+			let crossings = 0;
+			for (let i = from + 1; i < to; i += 1) {
+				if (data[i - 1] < 0 !== data[i] < 0) crossings += 1;
+			}
+			return {
+				duration: buffer.duration,
+				hertz: Math.round(crossings / 2 / ((to - from) / buffer.sampleRate))
+			};
+		},
+		(await readFile(path)).toString('base64')
+	);
 
 /** Pixel size of an image file, measured by the same decoder the app uses. */
 const imageSize = async (path) =>
-	page.evaluate(async (base64) => {
-		const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-		const bitmap = await createImageBitmap(new Blob([bytes]));
-		const size = { width: bitmap.width, height: bitmap.height };
-		bitmap.close();
-		return size;
-	}, (await readFile(path)).toString('base64'));
+	page.evaluate(
+		async (base64) => {
+			const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+			const bitmap = await createImageBitmap(new Blob([bytes]));
+			const size = { width: bitmap.width, height: bitmap.height };
+			bitmap.close();
+			return size;
+		},
+		(await readFile(path)).toString('base64')
+	);
 
 /** Per-item detail: font sizes, positions and the page MediaBox, for fidelity checks. */
 async function pdfDetail(path) {
@@ -225,7 +239,10 @@ const browser = await chromium.launch({
 	executablePath: CHROME,
 	args: ['--no-sandbox', '--disable-dev-shm-usage']
 });
-const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+const context = await browser.newContext({
+	acceptDownloads: true,
+	viewport: { width: 1280, height: 900 }
+});
 
 // Count worker construction so the suite can prove conversions left the UI thread.
 await context.addInitScript(() => {
@@ -304,7 +321,10 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 {
 	const mp3 = await convert('audio-converter', join(FIXTURES, 'tone.wav'), '1 file');
 	const bytes = await readFile(mp3);
-	check('audio: WAV to MP3 has MPEG audio frames', mp3.endsWith('.mp3') && (bytes[0] === 0xff || bytes.toString('ascii', 0, 3) === 'ID3'));
+	check(
+		'audio: WAV to MP3 has MPEG audio frames',
+		mp3.endsWith('.mp3') && (bytes[0] === 0xff || bytes.toString('ascii', 0, 3) === 'ID3')
+	);
 	// Checked before the next navigation: the marker lives on this page instance.
 	const mp3Path = await page.evaluate(() => window.__mp3EncodePath ?? 'none');
 	check('perf: MP3 encoding ran in a worker', mp3Path === 'worker', mp3Path);
@@ -312,10 +332,19 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	await copyFile(mp3, mpeg);
 	const wav = await convert('audio-converter', mpeg, '1 file', { format: 'wav' });
 	const head = await readFile(wav);
-	check('audio: MPEG audio to WAV has PCM header', wav.endsWith('.wav') && head.toString('ascii', 0, 4) === 'RIFF' && head.toString('ascii', 8, 12) === 'WAVE' && head.readUInt16LE(20) === 1);
+	check(
+		'audio: MPEG audio to WAV has PCM header',
+		wav.endsWith('.wav') &&
+			head.toString('ascii', 0, 4) === 'RIFF' &&
+			head.toString('ascii', 8, 12) === 'WAVE' &&
+			head.readUInt16LE(20) === 1
+	);
 	const again = await convert('audio-converter', mp3, '1 file', { format: 'wav' });
 	check('audio: MP3 input decodes', (await signature(again, 4)) === 'RIFF');
-	check('audio: result shows a waveform', (await page.locator('svg[aria-label^="Waveform"]').count()) > 0);
+	check(
+		'audio: result shows a waveform',
+		(await page.locator('svg[aria-label^="Waveform"]').count()) > 0
+	);
 }
 
 /* ---------- Mobile file actions ---------- */
@@ -326,16 +355,28 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	await page.getByRole('button', { name: 'Customize' }).waitFor({ timeout: 15_000 });
 	check('mobile: options start collapsed', (await page.locator('#option-format').count()) === 0);
 	await page.getByRole('button', { name: 'Customize' }).click();
-	check('mobile: tool options persist across visits', (await page.locator('#option-format').inputValue()) === 'wav');
+	check(
+		'mobile: tool options persist across visits',
+		(await page.locator('#option-format').inputValue()) === 'wav'
+	);
 	await page.getByRole('button', { name: 'Reset options' }).click();
-	check('mobile: reset options restores the default', (await page.locator('#option-format').inputValue()) === 'mp3');
+	check(
+		'mobile: reset options restores the default',
+		(await page.locator('#option-format').inputValue()) === 'mp3'
+	);
 	await page.getByRole('button', { name: 'Hide options' }).click();
 	check('mobile: options collapse again', (await page.locator('#option-format').count()) === 0);
 	await addFiles(join(FIXTURES, 'tone.wav'));
-	check('mobile: queued file does not overflow', await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
+	check(
+		'mobile: queued file does not overflow',
+		await page.evaluate(() => document.documentElement.scrollWidth === innerWidth)
+	);
 	await page.locator('button[data-convert]:visible').click();
 	await page.locator('.alert-success').waitFor();
-	check('mobile: download label stays visible', await page.getByRole('button', { name: 'Download tone.mp3' }).getByText('Download').isVisible());
+	check(
+		'mobile: download label stays visible',
+		await page.getByRole('button', { name: 'Download tone.mp3' }).getByText('Download').isVisible()
+	);
 	await page.waitForFunction(
 		() => /\b\d+:\d{2}\b/.test(document.querySelector('section ul > li')?.innerText ?? ''),
 		null,
@@ -345,8 +386,14 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 		'mobile: an audio result shows its duration',
 		/\b\d+:\d{2}\b/.test(await page.locator('section ul > li').first().innerText())
 	);
-	check('mobile: completed batch hides empty Convert action', await page.locator('button.btn-primary').count() === 0);
-	check('mobile: audio picker omits PDF limit', !(await page.locator('.dropzone').innerText()).includes('PDFs up to'));
+	check(
+		'mobile: completed batch hides empty Convert action',
+		(await page.locator('button.btn-primary').count()) === 0
+	);
+	check(
+		'mobile: audio picker omits PDF limit',
+		!(await page.locator('.dropzone').innerText()).includes('PDFs up to')
+	);
 	// Focus follows the result, without stealing focus mid-conversion.
 	check(
 		'mobile: focus moves to the result summary',
@@ -407,13 +454,21 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	const defaults = await render('audio-converter', await source('rate-default.wav', toneBytes), {
 		format: 'mp3'
 	});
-	check('audio: default output is still 128 kbps', (await mp3Header(defaults))?.kbps === 128, JSON.stringify(await mp3Header(defaults)));
+	check(
+		'audio: default output is still 128 kbps',
+		(await mp3Header(defaults))?.kbps === 128,
+		JSON.stringify(await mp3Header(defaults))
+	);
 
 	const low = await render('audio-converter', await source('rate-64.wav', toneBytes), {
 		bitrate: '64',
 		format: 'mp3'
 	});
-	check('audio: the bitrate option reaches the encoder', (await mp3Header(low))?.kbps === 64, JSON.stringify(await mp3Header(low)));
+	check(
+		'audio: the bitrate option reaches the encoder',
+		(await mp3Header(low))?.kbps === 64,
+		JSON.stringify(await mp3Header(low))
+	);
 	check(
 		'audio: a lower bitrate makes a smaller file',
 		(await readFile(low)).length < (await readFile(defaults)).length,
@@ -424,8 +479,15 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 		bitrate: '320',
 		format: 'mp3'
 	});
-	check('audio: a higher bitrate makes a larger file', (await readFile(high)).length > (await readFile(defaults)).length);
-	check('audio: the high bitrate is in the frame header', (await mp3Header(high))?.kbps === 320, JSON.stringify(await mp3Header(high)));
+	check(
+		'audio: a higher bitrate makes a larger file',
+		(await readFile(high)).length > (await readFile(defaults)).length
+	);
+	check(
+		'audio: the high bitrate is in the frame header',
+		(await mp3Header(high))?.kbps === 320,
+		JSON.stringify(await mp3Header(high))
+	);
 	check(
 		'audio: frame sync still parses at every bitrate',
 		(await Promise.all([defaults, low, high].map((path) => mp3Header(path)))).every(
@@ -435,7 +497,11 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 
 	// mp3-converter shares the option and the same worker path.
 	const viaMp3Tool = await render('mp3-converter', join(FIXTURES, 'tone.wav'), { bitrate: '96' });
-	check('mp3-converter: the bitrate option is honoured', (await mp3Header(viaMp3Tool))?.kbps === 96, JSON.stringify(await mp3Header(viaMp3Tool)));
+	check(
+		'mp3-converter: the bitrate option is honoured',
+		(await mp3Header(viaMp3Tool))?.kbps === 96,
+		JSON.stringify(await mp3Header(viaMp3Tool))
+	);
 
 	// A stereo source with a silent left channel: reading channel 0 alone would
 	// report a healthy file as silence.
@@ -443,12 +509,18 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 		format: 'mp3',
 		bitrate: '128'
 	});
-	await page.waitForFunction(() => Boolean(document.querySelector('svg[aria-label^="Waveform"]')), null, {
-		timeout: 10_000
-	});
+	await page.waitForFunction(
+		() => Boolean(document.querySelector('svg[aria-label^="Waveform"]')),
+		null,
+		{
+			timeout: 10_000
+		}
+	);
 	const waveform = await page.evaluate(() => {
 		const svg = document.querySelector('svg[aria-label^="Waveform"]');
-		return [...(svg?.querySelectorAll('rect') ?? [])].map((rect) => Number(rect.getAttribute('height')));
+		return [...(svg?.querySelectorAll('rect') ?? [])].map((rect) =>
+			Number(rect.getAttribute('height'))
+		);
 	});
 	check(
 		'audio: the waveform reads every channel, not just the left',
@@ -592,7 +664,10 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	await waitForSlug('/pdf-to-jpg');
 	await page.locator('section ul > li').first().waitFor({ timeout: 15_000 });
 	check('universal: choosing an output opens that tool', (await queuedCount()) === 1);
-	check('universal: home stays the only place with a hero drop zone', (await page.locator('.dropzone').count()) === 1);
+	check(
+		'universal: home stays the only place with a hero drop zone',
+		(await page.locator('.dropzone').count()) === 1
+	);
 
 	// Two PDFs can be merged, so the chooser offers it again.
 	await home();
@@ -606,7 +681,11 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 
 	// Unsupported files are explained, never silently ignored.
 	await home();
-	await drop({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a converter input') });
+	await drop({
+		name: 'notes.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('not a converter input')
+	});
 	await page.getByRole('alert').waitFor({ timeout: 15_000 });
 	check(
 		'universal: an unsupported file is explained',
@@ -651,9 +730,13 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 		(await page.getByText(/needs? a different converter/).count()) === 1
 	);
 	await page.getByRole('link', { name: 'Choose for the rest' }).click();
-	await page.waitForFunction(() => location.pathname.replace(/\/$/, '').endsWith('/converty'), null, {
-		timeout: 15_000
-	});
+	await page.waitForFunction(
+		() => location.pathname.replace(/\/$/, '').endsWith('/converty'),
+		null,
+		{
+			timeout: 15_000
+		}
+	);
 	await page.getByRole('dialog').waitFor({ timeout: 15_000 });
 	check(
 		'universal: the waiting group comes back on the home page',
@@ -685,10 +768,17 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 		);
 		window.dispatchEvent(new DragEvent('drop', { dataTransfer }));
 	});
-	await page.waitForFunction(() => document.querySelectorAll('section ul > li').length === 1, null, {
-		timeout: 15_000
-	});
-	check('universal: a compatible drop joins the current tool', page.url().includes('/image-converter'));
+	await page.waitForFunction(
+		() => document.querySelectorAll('section ul > li').length === 1,
+		null,
+		{
+			timeout: 15_000
+		}
+	);
+	check(
+		'universal: a compatible drop joins the current tool',
+		page.url().includes('/image-converter')
+	);
 }
 
 /* ---------- 1. Image ---------- */
@@ -783,7 +873,11 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	);
 
 	const fallbacks = await page.evaluate(() => window.__workerFallbacks ?? 0);
-	check('heic: decoded in a worker, not on the main thread', fallbacks === 0, `${fallbacks} fallback(s)`);
+	check(
+		'heic: decoded in a worker, not on the main thread',
+		fallbacks === 0,
+		`${fallbacks} fallback(s)`
+	);
 
 	const plain = await convert('heic-to-jpg', heic, '1 file');
 	check('heic-to-jpg: output is image/jpeg', (await signature(plain, 3)) === '\xFF\xD8\xFF', plain);
@@ -799,7 +893,11 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	// Re-running the route must reach a terminal state, never sit at "Converting"
 	// forever — the failure mode the original decoder had.
 	const repeat = await attempt('heic-to-jpg');
-	check('heic: a repeat run finishes instead of hanging', repeat.outcome === 'done', repeat.outcome);
+	check(
+		'heic: a repeat run finishes instead of hanging',
+		repeat.outcome === 'done',
+		repeat.outcome
+	);
 
 	// Options are remembered per tool, so put this tool back before the batch blocks.
 	await page.goto(`${BASE}/image-converter`, { waitUntil: 'networkidle' });
@@ -852,7 +950,10 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	// The first page is rendered only after a click, so no PDF engine is loaded early.
 	await page.getByRole('button', { name: 'Preview first page' }).click();
 	await page.waitForSelector('img[alt^="First page of"]', { timeout: 20_000 });
-	check('word→pdf: previews the first page on demand', await page.locator('img[alt^="First page of"]').isVisible());
+	check(
+		'word→pdf: previews the first page on demand',
+		await page.locator('img[alt^="First page of"]').isVisible()
+	);
 }
 
 /* ---------- 2b. Word to PDF: merges, links, page breaks ---------- */
@@ -884,7 +985,9 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	// present in exactly one cell of the grid and the rest are marked skipped.
 	const spanning = table
 		? table.rows.flatMap((row, index) =>
-				row.filter((cell) => cell.text.includes('Spanning label')).map((cell) => ({ row: index, cell }))
+				row
+					.filter((cell) => cell.text.includes('Spanning label'))
+					.map((cell) => ({ row: index, cell }))
 			)
 		: [];
 	const visible = spanning.filter((entry) => !entry.cell.skip);
@@ -903,23 +1006,31 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	);
 	// The horizontal merge shifts the vMerge cell from tc index 1 to tc index 2,
 	// so a run matched on tc index finds no continuation above it.
-	const restartIndex = table?.rows[1].findIndex((cell) => cell.text.includes('Spanning label')) ?? -1;
-	const continueIndex = table?.rows[2].findIndex((cell) => cell.text.includes('Spanning label')) ?? -1;
+	const restartIndex =
+		table?.rows[1].findIndex((cell) => cell.text.includes('Spanning label')) ?? -1;
+	const continueIndex =
+		table?.rows[2].findIndex((cell) => cell.text.includes('Spanning label')) ?? -1;
 	check(
 		'docx: vMerge runs are matched on grid columns, not tc index',
-		restartIndex >= 0 && continueIndex >= 0 && restartIndex !== continueIndex && visible[0]?.cell.rowSpan === 3,
+		restartIndex >= 0 &&
+			continueIndex >= 0 &&
+			restartIndex !== continueIndex &&
+			visible[0]?.cell.rowSpan === 3,
 		`restart at tc ${restartIndex}, continue at tc ${continueIndex}`
 	);
 	check(
 		'docx: gridSpan survives alongside a vertical merge',
-		table?.rows[0].length === 1 && table?.rows[0][0].colSpan === 4 && table?.rows[1][0].colSpan === 2,
+		table?.rows[0].length === 1 &&
+			table?.rows[0][0].colSpan === 4 &&
+			table?.rows[1][0].colSpan === 2,
 		JSON.stringify(table?.rows.map((row) => row.map((cell) => [cell.text, cell.colSpan])))
 	);
 
 	const prose = blocks.find((block) => block.kind === 'p' && block.text.includes('full report'));
 	check(
 		'docx: hyperlink targets are kept, not just their text',
-		prose?.links.includes('https://example.com/quarterly-report') && prose.text.includes('Read the full report'),
+		prose?.links.includes('https://example.com/quarterly-report') &&
+			prose.text.includes('Read the full report'),
 		JSON.stringify(prose?.links)
 	);
 
@@ -937,12 +1048,16 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	check('docx: merged cells are not duplicated', occurrences === 1, `${occurrences} occurrence(s)`);
 	check(
 		'docx: merged-cell table keeps its other cells',
-		['Merged header', 'Overview', 'Alpha', 'North', 'Gamma', 'Zeta'].every((value) => mergedText.includes(value)),
+		['Merged header', 'Overview', 'Alpha', 'North', 'Gamma', 'Zeta'].every((value) =>
+			mergedText.includes(value)
+		),
 		mergedText.slice(0, 200)
 	);
 
 	const mergedPages = await pdfDetail(merged);
-	const closing = mergedPages[1]?.items.find((item) => item.str.includes('Start of the second page'));
+	const closing = mergedPages[1]?.items.find((item) =>
+		item.str.includes('Start of the second page')
+	);
 	check(
 		'docx: the page break starts a new page exactly once',
 		mergedPages.length === 2 &&
@@ -955,7 +1070,8 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	const opening = mergedPages[0]?.items.find((item) => item.str.includes('Read the'));
 	check(
 		'docx: text after a page break starts at the top margin',
-		Boolean(opening && closing) && Math.abs(mergedPages[0].height - opening.y - (mergedPages[1].height - closing.y)) <= 6,
+		Boolean(opening && closing) &&
+			Math.abs(mergedPages[0].height - opening.y - (mergedPages[1].height - closing.y)) <= 6,
 		`page1 top offset=${opening ? mergedPages[0].height - opening.y : NaN} page2=${closing ? mergedPages[1].height - closing.y : NaN}`
 	);
 
@@ -996,9 +1112,7 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 
 	// Word sized the tall image at 10.6 × 370 mm; being inside the content box
 	// proves it was scaled, and no page may paint anything past the MediaBox.
-	const tall = pages
-		.flatMap((page) => page.images)
-		.sort((a, b) => b.hMm - a.hMm)[0];
+	const tall = pages.flatMap((page) => page.images).sort((a, b) => b.hMm - a.hMm)[0];
 	check(
 		'word→pdf: an over-tall image is scaled into the content box',
 		Boolean(tall) && tall.hMm <= pageHeightMm - 50.8 + 0.5 && tall.topMm >= 25,
@@ -1046,7 +1160,11 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 		'word→pdf: a failed image does not fail the document',
 		text.includes('Undecodable image ahead') && text.includes('Text after the image')
 	);
-	const notice = await page.locator('.alert-warning').first().innerText().catch(() => '');
+	const notice = await page
+		.locator('.alert-warning')
+		.first()
+		.innerText()
+		.catch(() => '');
 	check(
 		'word→pdf: a dropped image is surfaced to the user',
 		/could not be decoded/i.test(notice),
@@ -1064,8 +1182,15 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	const workers = await page.evaluate(() => window.__workerCount ?? 0);
 	check('perf: excel→pdf conversion ran in a worker', workers > 0, `${workers} worker(s)`);
 	const fallbacks = await page.evaluate(() => window.__workerFallbacks ?? 0);
-	check('perf: excel→pdf never fell back to the main thread', fallbacks === 0, `${fallbacks} fallback(s)`);
-	check('excel→pdf: reports the page count', (await page.locator('text=/\\d+ pages?/').count()) > 0);
+	check(
+		'perf: excel→pdf never fell back to the main thread',
+		fallbacks === 0,
+		`${fallbacks} fallback(s)`
+	);
+	check(
+		'excel→pdf: reports the page count',
+		(await page.locator('text=/\\d+ pages?/').count()) > 0
+	);
 }
 
 /* ---------- 4. PDF to Word ---------- */
@@ -1076,14 +1201,28 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	check('pdf→word: valid docx zip', Object.keys(zip).includes('word/document.xml'), file);
 	check('pdf→word: keeps first-page text', xml.includes('Quarterly'));
 	check('pdf→word: keeps second-page text', xml.includes('Second') && xml.includes('page'));
-	check('pdf→word: table is editable cells', /<w:tbl[ >]/.test(xml) && /<w:tc[ >][\s\S]*?North[\s\S]*?<\/w:tc>/.test(xml));
-	check('pdf→word: keeps PDF page size', (xml.match(/<w:pgSz w:w="11906" w:h="16838"/g) ?? []).length === 2);
-	check('pdf→word: keeps heading sizes', /<w:sz w:val="36"\/>[\s\S]*?Quarterly report/.test(xml) && /<w:sz w:val="28"\/>[\s\S]*?Method notes/.test(xml));
+	check(
+		'pdf→word: table is editable cells',
+		/<w:tbl[ >]/.test(xml) && /<w:tc[ >][\s\S]*?North[\s\S]*?<\/w:tc>/.test(xml)
+	);
+	check(
+		'pdf→word: keeps PDF page size',
+		(xml.match(/<w:pgSz w:w="11906" w:h="16838"/g) ?? []).length === 2
+	);
+	check(
+		'pdf→word: keeps heading sizes',
+		/<w:sz w:val="36"\/>[\s\S]*?Quarterly report/.test(xml) &&
+			/<w:sz w:val="28"\/>[\s\S]*?Method notes/.test(xml)
+	);
 	check('pdf→word: keeps page break', (xml.match(/<w:sectPr/g) ?? []).length === 2);
 	const workers = await page.evaluate(() => window.__workerCount ?? 0);
 	check('perf: pdf→word conversion ran in a worker', workers > 0, `${workers} worker(s)`);
 	const fallbacks = await page.evaluate(() => window.__workerFallbacks ?? 0);
-	check('perf: pdf→word never fell back to the main thread', fallbacks === 0, `${fallbacks} fallback(s)`);
+	check(
+		'perf: pdf→word never fell back to the main thread',
+		fallbacks === 0,
+		`${fallbacks} fallback(s)`
+	);
 }
 
 /* ---------- 4a. PDF to Word: a two-column page keeps its columns ---------- */
@@ -1092,7 +1231,11 @@ async function convert(slug, files, countLabel, optionValues = {}) {
 	const zip = unzipSync(new Uint8Array(await readFile(file)));
 	const xml = zip['word/document.xml'] ? new TextDecoder().decode(zip['word/document.xml']) : '';
 	const body = [...xml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((match) => match[1]).join(' ');
-	check('pdf→word: two-column text keeps columns', /<w:tbl[ >]/.test(xml) === false, xml.slice(0, 200));
+	check(
+		'pdf→word: two-column text keeps columns',
+		/<w:tbl[ >]/.test(xml) === false,
+		xml.slice(0, 200)
+	);
 	check(
 		'pdf→word: left column precedes right',
 		body.indexOf('narrative of the year') > -1 &&
@@ -1149,12 +1292,9 @@ async function convertCombined(slug, files, countLabel, optionValues = {}) {
 {
 	// A single image is a complete batch in combined mode; it must not fall
 	// through to the Merge PDF rule that needs two documents.
-	const file = await convertCombined(
-		'image-to-pdf',
-		[join(FIXTURES, 'pixel.png')],
-		'1 file',
-		{ mode: 'combined' }
-	);
+	const file = await convertCombined('image-to-pdf', [join(FIXTURES, 'pixel.png')], '1 file', {
+		mode: 'combined'
+	});
 	check('combine: a single image yields one PDF', (await signature(file, 5)) === '%PDF-', file);
 	const pages = await pdfDetail(file);
 	check('combine: a single image stays one page', pages.length === 1, `${pages.length} pages`);
@@ -1179,7 +1319,10 @@ async function convertCombined(slug, files, countLabel, optionValues = {}) {
 		pages[0].width > pages[0].height && pages[1].height > pages[1].width,
 		`${Math.round(pages[0].width)}×${Math.round(pages[0].height)} then ${Math.round(pages[1].width)}×${Math.round(pages[1].height)}`
 	);
-	check('combine: rows show the page order', (await page.getByRole('group', { name: /Order of/ }).count()) === 2);
+	check(
+		'combine: rows show the page order',
+		(await page.getByRole('group', { name: /Order of/ }).count()) === 2
+	);
 }
 
 {
@@ -1240,7 +1383,10 @@ async function convertCombined(slug, files, countLabel, optionValues = {}) {
 	check('split: a single range is one PDF', single.endsWith('.pdf'), single);
 	const pages = await pdfDetail(single);
 	check('split: range keeps the requested page count', pages.length === 1, `${pages.length} pages`);
-	check('split: range starts at the requested page', (await pdfText(single)).includes('Method notes'));
+	check(
+		'split: range starts at the requested page',
+		(await pdfText(single)).includes('Method notes')
+	);
 
 	// Repeating a range is valid input and must not collapse into one ZIP entry.
 	const repeated = await convert('split-pdf', join(FIXTURES, 'report.pdf'), '1 file', {
@@ -1298,12 +1444,18 @@ const runOn = (pages, index, snippet) =>
 			stamp.x < pages[0].width * 0.85 &&
 			stamp.y > pages[0].height * 0.3 &&
 			stamp.y < pages[0].height * 0.7,
-		stamp ? `${Math.round(stamp.x)},${Math.round(stamp.y)} of ${Math.round(pages[0].width)}×${Math.round(pages[0].height)}` : '(missing)'
+		stamp
+			? `${Math.round(stamp.x)},${Math.round(stamp.y)} of ${Math.round(pages[0].width)}×${Math.round(pages[0].height)}`
+			: '(missing)'
 	);
 	const workers = await page.evaluate(() => window.__workerCount ?? 0);
 	check('perf: watermark conversion ran in a worker', workers > 0, `${workers} worker(s)`);
 	const fallbacks = await page.evaluate(() => window.__workerFallbacks ?? 0);
-	check('perf: watermark never fell back to the main thread', fallbacks === 0, `${fallbacks} fallback(s)`);
+	check(
+		'perf: watermark never fell back to the main thread',
+		fallbacks === 0,
+		`${fallbacks} fallback(s)`
+	);
 }
 
 {
@@ -1316,13 +1468,21 @@ const runOn = (pages, index, snippet) =>
 	});
 	const pages = await pdfDetail(file);
 	const text = pageTexts(pages);
-	check('annotate: a range leaves the page count alone', pages.length === 2, `${pages.length} pages`);
+	check(
+		'annotate: a range leaves the page count alone',
+		pages.length === 2,
+		`${pages.length} pages`
+	);
 	check(
 		'annotate: a page outside the range is untouched',
 		!text[0].includes('RANGE MARK') && text[0].includes('Quarterly report'),
 		text[0].slice(0, 90)
 	);
-	check('annotate: the page inside the range is stamped', text[1].includes('RANGE MARK'), text[1].slice(0, 90));
+	check(
+		'annotate: the page inside the range is stamped',
+		text[1].includes('RANGE MARK'),
+		text[1].slice(0, 90)
+	);
 	const stamp = runOn(pages, 1, 'RANGE MARK');
 	check(
 		'annotate: the chosen anchor is honoured',
@@ -1478,7 +1638,11 @@ const runOn = (pages, index, snippet) =>
 	const grid = page.locator('ol[aria-label="Pages in output order"] li');
 	await grid.first().waitFor({ timeout: 30_000 });
 
-	check('editor: one card per source page', (await grid.count()) === 2, `${await grid.count()} cards`);
+	check(
+		'editor: one card per source page',
+		(await grid.count()) === 2,
+		`${await grid.count()} cards`
+	);
 
 	// Thumbnails are drawn on demand, one page at a time, from the opened document.
 	const thumb = page.locator('img[alt="Page 1 of the opened PDF"]');
@@ -1499,7 +1663,11 @@ const runOn = (pages, index, snippet) =>
 			)
 		);
 	const keyboardOrder = await order();
-	check('editor: reordering changes the output order', keyboardOrder.join(',') === '1,0', keyboardOrder.join(','));
+	check(
+		'editor: reordering changes the output order',
+		keyboardOrder.join(',') === '1,0',
+		keyboardOrder.join(',')
+	);
 	await page.getByRole('button', { name: 'Move page 2 earlier' }).click();
 
 	// Dragging a card is the pointer equivalent of the arrow buttons.
@@ -1521,7 +1689,11 @@ const runOn = (pages, index, snippet) =>
 	// Rotate the first page, delete the second, then save what is left in the grid.
 	await page.getByRole('button', { name: 'Rotate page 1 right' }).click();
 	await page.getByRole('button', { name: 'Delete page 2' }).click();
-	check('editor: deleting leaves one page', (await grid.count()) === 1, `${await grid.count()} cards`);
+	check(
+		'editor: deleting leaves one page',
+		(await grid.count()) === 1,
+		`${await grid.count()} cards`
+	);
 	await page
 		.getByRole('button', { name: /^Restore \d+ removed pages?$/ })
 		.waitFor({ timeout: 5_000 });
@@ -1565,7 +1737,11 @@ const runOn = (pages, index, snippet) =>
 		file !== null && compressed < original,
 		`${original} → ${compressed} bytes`
 	);
-	check('compress: output is JPEG', file !== null && (await signature(file, 3)) === '\xFF\xD8\xFF', file ?? '');
+	check(
+		'compress: output is JPEG',
+		file !== null && (await signature(file, 3)) === '\xFF\xD8\xFF',
+		file ?? ''
+	);
 
 	const before = await imageSize(input);
 	const after = file ? await imageSize(file) : before;
@@ -1581,7 +1757,9 @@ const runOn = (pages, index, snippet) =>
 	const file = await convert('pdf-to-jpg', join(FIXTURES, 'report.pdf'), '1 file');
 	check('pdf→jpg: multi-page output is a ZIP', file.endsWith('.zip'), file);
 	const entries = unzipSync(new Uint8Array(await readFile(file)));
-	const pages = Object.keys(entries).filter((name) => name.endsWith('.jpg')).sort();
+	const pages = Object.keys(entries)
+		.filter((name) => name.endsWith('.jpg'))
+		.sort();
 	check('pdf→jpg: one JPG per page', pages.length === 2, pages.join(','));
 	check(
 		'pdf→jpg: valid JPEG bytes',
@@ -1603,9 +1781,13 @@ const runOn = (pages, index, snippet) =>
 	// `goto` is client-side, so the URL flips before the new page has rendered;
 	// waiting on the heading is what proves the destination actually mounted.
 	const pathEndsWith = async (slug, heading) => {
-		await page.waitForFunction((value) => location.pathname.replace(/\/$/, '').endsWith(value), slug, {
-			timeout: 15_000
-		});
+		await page.waitForFunction(
+			(value) => location.pathname.replace(/\/$/, '').endsWith(value),
+			slug,
+			{
+				timeout: 15_000
+			}
+		);
 		await page.waitForFunction(
 			(name) => document.querySelector('h1')?.textContent?.trim() === name,
 			heading,
@@ -1720,8 +1902,7 @@ const runOn = (pages, index, snippet) =>
 	await page.locator('section ul > li').first().waitFor({ timeout: 15_000 });
 	check(
 		'chain/combined: the merged PDF lands queued in the chosen tool',
-		page.url().includes('/pdf-to-word') &&
-			(await page.locator('section ul > li').count()) === 1,
+		page.url().includes('/pdf-to-word') && (await page.locator('section ul > li').count()) === 1,
 		`${page.url()} with ${await page.locator('section ul > li').count()} file(s)`
 	);
 }
@@ -1749,7 +1930,7 @@ const runOn = (pages, index, snippet) =>
 /* ---------- 6. Batch of 3 + ZIP ---------- */
 {
 	await page.goto(`${BASE}/image-converter`, { waitUntil: 'networkidle' });
-	const batch = [1, 2, 3].map((n) => join(FIXTURES, 'pixel.png'));
+	const batch = [1, 2, 3].map(() => join(FIXTURES, 'pixel.png'));
 	await addFiles(batch);
 	await page.waitForSelector('text=3 files');
 
@@ -1778,7 +1959,10 @@ const runOn = (pages, index, snippet) =>
 	}
 	await addFiles(eleven);
 	await page.waitForTimeout(800);
-	check('batch: accepts 11 small files', await page.locator('li:has(.badge-neutral)').count() >= 11);
+	check(
+		'batch: accepts 11 small files',
+		(await page.locator('li:has(.badge-neutral)').count()) >= 11
+	);
 }
 
 /* ---------- 8. Wrong file type is explained ---------- */
@@ -1787,7 +1971,11 @@ const runOn = (pages, index, snippet) =>
 	await addFiles(join(FIXTURES, 'report.pdf'));
 	await page.waitForSelector('.alert', { timeout: 10_000 });
 	const notice = await page.locator('.alert').first().innerText();
-	check('validation: rejects a PDF in the image tool', notice.includes('.pdf') || notice.includes('PDF'), notice);
+	check(
+		'validation: rejects a PDF in the image tool',
+		notice.includes('.pdf') || notice.includes('PDF'),
+		notice
+	);
 }
 
 /* ---------- 9. Scanned PDF is refused, not silently emptied ---------- */
@@ -1801,7 +1989,10 @@ const runOn = (pages, index, snippet) =>
 	await page.waitForSelector('.badge-danger', { timeout: 30_000 });
 	const message = await page.locator('text=/scan|text layer/i').first().innerText();
 	check('scan: explains the missing text layer', /scan|text layer/i.test(message), message);
-	check('scan: no download offered', (await page.locator('button[aria-label^="Download "]').count()) === 0);
+	check(
+		'scan: no download offered',
+		(await page.locator('button[aria-label^="Download "]').count()) === 0
+	);
 }
 
 /* ---------- 9b. Nav tool switcher ---------- */
@@ -1824,7 +2015,10 @@ const runOn = (pages, index, snippet) =>
 
 	await trigger.click();
 	await panel.waitFor({ state: 'visible' });
-	check('switcher: opens and reports expanded', (await trigger.getAttribute('aria-expanded')) === 'true');
+	check(
+		'switcher: opens and reports expanded',
+		(await trigger.getAttribute('aria-expanded')) === 'true'
+	);
 	check(
 		'switcher: the filter field takes focus',
 		await page.evaluate(() => document.activeElement?.id === 'tool-switcher-input')
@@ -1858,7 +2052,8 @@ const runOn = (pages, index, snippet) =>
 	check(
 		'switcher: adds no competing heading',
 		await page.evaluate(
-			() => document.querySelectorAll('#tool-switcher-panel h1, #tool-switcher-panel h2').length === 0
+			() =>
+				document.querySelectorAll('#tool-switcher-panel h1, #tool-switcher-panel h2').length === 0
 		)
 	);
 
@@ -1882,8 +2077,8 @@ const runOn = (pages, index, snippet) =>
 	await panel.waitFor({ state: 'visible' });
 	await page.getByRole('combobox', { name: 'Search tools' }).fill('heic');
 	const filtered = await page.evaluate(() =>
-		[...document.querySelectorAll('#tool-switcher-listbox [role="option"]')].map((element) =>
-			new URL(element.getAttribute('href'), location.origin).pathname
+		[...document.querySelectorAll('#tool-switcher-listbox [role="option"]')].map(
+			(element) => new URL(element.getAttribute('href'), location.origin).pathname
 		)
 	);
 	// "heic" is an input extension of both the HEIC tool and the general image
@@ -1898,7 +2093,11 @@ const runOn = (pages, index, snippet) =>
 	);
 	await page.getByRole('option', { name: /HEIC to JPG/ }).click();
 	await page.waitForURL(/\/heic-to-jpg\/?$/, { timeout: 10_000 });
-	check('switcher: picking a tool navigates to it', page.url().includes('/heic-to-jpg'), page.url());
+	check(
+		'switcher: picking a tool navigates to it',
+		page.url().includes('/heic-to-jpg'),
+		page.url()
+	);
 	await page.waitForSelector('h1');
 	check('switcher: the panel closes after navigating', (await panel.count()) === 0);
 
@@ -1913,7 +2112,9 @@ const runOn = (pages, index, snippet) =>
 	await page.keyboard.press('Escape');
 	await page.waitForFunction(() => !document.querySelector('#tool-switcher-panel'));
 	check('switcher: Escape closes it', (await panel.count()) === 0);
-	await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'All tools');
+	await page.waitForFunction(
+		() => document.activeElement?.getAttribute('aria-label') === 'All tools'
+	);
 	check(
 		'switcher: Escape returns focus to the trigger',
 		await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'All tools')
@@ -1943,7 +2144,10 @@ const runOn = (pages, index, snippet) =>
 	);
 	check(
 		'switcher: the active option is marked selected',
-		await page.evaluate((id) => document.getElementById(id)?.getAttribute('aria-selected') === 'true', activeId)
+		await page.evaluate(
+			(id) => document.getElementById(id)?.getAttribute('aria-selected') === 'true',
+			activeId
+		)
 	);
 	await page.keyboard.press('ArrowUp');
 	check(
@@ -1973,15 +2177,29 @@ const runOn = (pages, index, snippet) =>
 		return {
 			overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
 			triggerHeight: Math.round(trigger.getBoundingClientRect().height),
-			shortestOption: Math.min(...options.map((option) => Math.round(option.getBoundingClientRect().height))),
+			shortestOption: Math.min(
+				...options.map((option) => Math.round(option.getBoundingClientRect().height))
+			),
 			panelRight: Math.round(
 				document.querySelector('#tool-switcher-panel').getBoundingClientRect().right
 			)
 		};
 	});
-	check('switcher/mobile: no horizontal overflow when open', mobileState.overflow <= 1, `${mobileState.overflow}px`);
-	check('switcher/mobile: panel stays inside 375px', mobileState.panelRight <= 375, `${mobileState.panelRight}px`);
-	check('switcher/mobile: trigger is a 44px target', mobileState.triggerHeight >= 44, `${mobileState.triggerHeight}px`);
+	check(
+		'switcher/mobile: no horizontal overflow when open',
+		mobileState.overflow <= 1,
+		`${mobileState.overflow}px`
+	);
+	check(
+		'switcher/mobile: panel stays inside 375px',
+		mobileState.panelRight <= 375,
+		`${mobileState.panelRight}px`
+	);
+	check(
+		'switcher/mobile: trigger is a 44px target',
+		mobileState.triggerHeight >= 44,
+		`${mobileState.triggerHeight}px`
+	);
 	check(
 		'switcher/mobile: every option is a 44px target',
 		mobileState.shortestOption >= 44,
@@ -1999,7 +2217,10 @@ const runOn = (pages, index, snippet) =>
 	await mobile.getByRole('combobox', { name: 'Search tools' }).fill('word');
 	await mobile.getByRole('option', { name: /Word to PDF/ }).click();
 	await mobile.waitForURL(/\/word-to-pdf\/?$/, { timeout: 10_000 });
-	check('switcher/mobile: filters and navigates from the home page', mobile.url().includes('/word-to-pdf'));
+	check(
+		'switcher/mobile: filters and navigates from the home page',
+		mobile.url().includes('/word-to-pdf')
+	);
 	await mobile.close();
 }
 
@@ -2015,7 +2236,11 @@ const runOn = (pages, index, snippet) =>
 /* ---------- 11. Privacy: no request ever carries a file ---------- */
 {
 	check('privacy: no non-GET requests', nonGetRequests.length === 0, nonGetRequests.join(', '));
-	check('privacy: no request body anywhere', requestsWithBody.length === 0, requestsWithBody.join(', '));
+	check(
+		'privacy: no request body anywhere',
+		requestsWithBody.length === 0,
+		requestsWithBody.join(', ')
+	);
 	const thirdParty = await page.evaluate(() =>
 		performance
 			.getEntriesByType('resource')
@@ -2119,7 +2344,11 @@ const runOn = (pages, index, snippet) =>
 	await context.setOffline(false);
 }
 
-check('console: no uncaught errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
+check(
+	'console: no uncaught errors',
+	consoleErrors.length === 0,
+	consoleErrors.slice(0, 3).join(' | ')
+);
 
 await browser.close();
 server.close();

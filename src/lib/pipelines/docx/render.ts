@@ -255,7 +255,12 @@ export function resolveGeometry(docGeo: Geometry, pageSize: string | undefined):
 }
 
 /** Largest size with the source aspect ratio that fits the box, or null. */
-function fitWithin(w: number, h: number, boxW: number, boxH: number): { w: number; h: number } | null {
+function fitWithin(
+	w: number,
+	h: number,
+	boxW: number,
+	boxH: number
+): { w: number; h: number } | null {
 	if (w <= 0 || h <= 0 || boxW <= 0 || boxH <= 0) return null;
 	const scale = Math.min(1, boxW / w, boxH / h);
 	return { w: w * scale, h: h * scale };
@@ -294,13 +299,11 @@ export async function renderDocx(
 		if (ctx.signal.aborted) throw new DOMException('Aborted', 'AbortError');
 	};
 
-	let pageWidth = doc.internal.pageSize.getWidth();
 	let pageHeight = doc.internal.pageSize.getHeight();
 
 	/** Tracks the current vertical position; resets per page/section. */
 	let y = 0;
 	let contentWidth = 0;
-	let margin = 0;
 	let bottomLimit = 0;
 	/** Where the page body may start, i.e. below a header that outgrew its band. */
 	let bodyTop = 0;
@@ -310,8 +313,9 @@ export async function renderDocx(
 	let pageNo = 1;
 	/** autoTable may add pages behind our back; ask jsPDF when it can. */
 	const currentPageNo = (): number => {
-		const info = (doc as unknown as { getCurrentPageInfo?: () => { pageNumber?: number } })
-			.getCurrentPageInfo?.();
+		const info = (
+			doc as unknown as { getCurrentPageInfo?: () => { pageNumber?: number } }
+		).getCurrentPageInfo?.();
 		return info?.pageNumber ?? pageNo;
 	};
 
@@ -335,7 +339,13 @@ export async function renderDocx(
 	};
 
 	/** Fits an image into a box and draws it; returns the height it used. */
-	const placeImage = (block: ImageBlock, x: number, yTop: number, boxW: number, boxH: number): number => {
+	const placeImage = (
+		block: ImageBlock,
+		x: number,
+		yTop: number,
+		boxW: number,
+		boxH: number
+	): number => {
 		const size = fitWithin(block.wMm, block.hMm, boxW, boxH);
 		if (!size) return 0;
 		return drawImage(block, x, yTop, size.w, size.h) ? size.h : 0;
@@ -343,9 +353,7 @@ export async function renderDocx(
 
 	/** Applies a page's geometry to the cursor and decorates it. */
 	const enterPage = (geo: Geometry, section: Section) => {
-		pageWidth = geo.wMm;
 		pageHeight = geo.hMm;
-		margin = geo.leftMm;
 		contentWidth = geo.wMm - geo.leftMm - geo.rightMm;
 		bottomLimit = geo.hMm - geo.bottomMm;
 		y = geo.topMm;
@@ -498,7 +506,7 @@ export async function renderDocx(
 				const color = token.link ? LINK_COLOR : token.style.color;
 				doc.setTextColor(color[0], color[1], color[2]);
 
-				let drawX = x;
+				const drawX = x;
 				let drawY = baseline;
 				let size = token.style.sizePt;
 				if (token.style.vert !== 'base') {
@@ -567,7 +575,11 @@ export async function renderDocx(
 		for (const row of table.rows) {
 			const text = row
 				.filter((cell) => !cell.skip)
-				.map((cell) => cellText(cell).replace(/\s*\n\s*/g, ' ').trim())
+				.map((cell) =>
+					cellText(cell)
+						.replace(/\s*\n\s*/g, ' ')
+						.trim()
+				)
 				.filter((value) => value !== '')
 				.join('  |  ');
 			if (!text) continue;
@@ -617,8 +629,7 @@ export async function renderDocx(
 			return width > 0 ? width : contentWidth / Math.max(1, cells.length);
 		};
 
-		const lineHeightMm =
-			(TABLE_FONT_PT / doc.internal.scaleFactor) * doc.getLineHeightFactor();
+		const lineHeightMm = (TABLE_FONT_PT / doc.internal.scaleFactor) * doc.getLineHeightFactor();
 		// A single row cannot be taller than the page, so cell images get a share
 		// of the content box instead of their requested size.
 		const imageBudget = Math.max(24, (bottomLimit - geo.topMm) * 0.45);
@@ -710,7 +721,8 @@ export async function renderDocx(
 				const boxWidth = Math.max(6, data.cell.width - data.cell.padding('horizontal'));
 				let top = data.cell.y + data.cell.padding('top') + payload.textHeight;
 				for (const entry of payload.placed) {
-					const left = data.cell.x + data.cell.padding('left') + Math.max(0, (boxWidth - entry.w) / 2);
+					const left =
+						data.cell.x + data.cell.padding('left') + Math.max(0, (boxWidth - entry.w) / 2);
 					if (drawImage(entry.image, left, top, entry.w, entry.h)) top += entry.h + 1.5;
 				}
 			}
@@ -823,7 +835,11 @@ function nestedTableText(table: TableBlock, depth: number): string {
 	for (const row of table.rows) {
 		const cells = row
 			.filter((cell) => !cell.skip)
-			.map((cell) => cellText(cell, depth + 1).replace(/\s*\n\s*/g, ' ').trim())
+			.map((cell) =>
+				cellText(cell, depth + 1)
+					.replace(/\s*\n\s*/g, ' ')
+					.trim()
+			)
 			.filter((text) => text !== '');
 		if (cells.length) lines.push(cells.join('  |  '));
 	}

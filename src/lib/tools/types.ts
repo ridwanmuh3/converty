@@ -19,13 +19,7 @@ export type PipelineId =
 	| 'annotate-pdf'
 	| 'compress-image';
 
-export type WorkerFamily =
-	| 'image'
-	| 'image-pdf'
-	| 'pdf-image'
-	| 'video'
-	| 'document'
-	| 'pdf-edit';
+export type WorkerFamily = 'image' | 'image-pdf' | 'pdf-image' | 'video' | 'document' | 'pdf-edit';
 
 export type ToolArity = 'single' | 'many-to-one' | 'one-to-many';
 

@@ -23,7 +23,8 @@ export default defineTool({
 	arity: 'single',
 	copy: {
 		tagline: 'Audio from MP4, M4V and MOV clips.',
-		description: 'Turn the audio of an MP4, M4V or MOV clip into MP3. The video never leaves your device and is not re-encoded.',
+		description:
+			'Turn the audio of an MP4, M4V or MOV clip into MP3. The video never leaves your device and is not re-encoded.',
 		fidelity: 'fair',
 		fidelityTitle: 'Audio only, re-encoded',
 		fidelityNote: `The video stream is dropped without decoding it. Audio is re-encoded at ${OUTPUT.mp3BitrateKbps} kbps, so quality is not bit-identical; metadata is not kept.`,

@@ -23,8 +23,18 @@ const CHROME = process.env.CHROME_PATH ?? '/usr/bin/chromium-browser';
  * gate, and the coverage check below turns that silence into a failure.
  */
 const PIPELINES = [
-	{ slug: 'audio-converter', fixture: 'tone.wav', options: { format: 'mp3' }, label: 'Audio (WAV→MP3)' },
-	{ slug: 'image-converter', fixture: 'photo.jpg', options: { format: 'webp' }, label: 'Image (JPG→WebP)' },
+	{
+		slug: 'audio-converter',
+		fixture: 'tone.wav',
+		options: { format: 'mp3' },
+		label: 'Audio (WAV→MP3)'
+	},
+	{
+		slug: 'image-converter',
+		fixture: 'photo.jpg',
+		options: { format: 'webp' },
+		label: 'Image (JPG→WebP)'
+	},
 	{ slug: 'word-to-pdf', fixture: 'letter.docx', options: {}, label: 'Word→PDF' },
 	{ slug: 'excel-to-pdf', fixture: 'data.xlsx', options: {}, label: 'Excel→PDF' },
 	{ slug: 'pdf-to-word', fixture: 'report.pdf', options: {}, label: 'PDF→Word' },
@@ -33,8 +43,18 @@ const PIPELINES = [
 	{ slug: 'mp4-to-mp3', fixture: 'clip.mp4', options: {}, label: 'MP4→MP3' },
 	{ slug: 'mp3-converter', fixture: 'tone.wav', options: {}, label: 'MP3 converter' },
 	{ slug: 'video-to-mp3', fixture: 'clip.mp4', options: {}, label: 'Video→MP3' },
-	{ slug: 'compress-image', fixture: 'noisy.jpg', options: { preset: 'balanced' }, label: 'Compress image' },
-	{ slug: 'split-pdf', fixture: 'report.pdf', options: { mode: 'range', ranges: '1' }, label: 'Split PDF' },
+	{
+		slug: 'compress-image',
+		fixture: 'noisy.jpg',
+		options: { preset: 'balanced' },
+		label: 'Compress image'
+	},
+	{
+		slug: 'split-pdf',
+		fixture: 'report.pdf',
+		options: { mode: 'range', ranges: '1' },
+		label: 'Split PDF'
+	},
 	{
 		slug: 'merge-pdf',
 		fixture: 'report.pdf',
@@ -42,9 +62,19 @@ const PIPELINES = [
 		options: {},
 		label: 'Merge PDF'
 	},
-	{ slug: 'watermark-pdf', fixture: 'report.pdf', options: { text: 'CONFIDENTIAL' }, label: 'Watermark PDF' },
+	{
+		slug: 'watermark-pdf',
+		fixture: 'report.pdf',
+		options: { text: 'CONFIDENTIAL' },
+		label: 'Watermark PDF'
+	},
 	{ slug: 'page-numbers-pdf', fixture: 'report.pdf', options: {}, label: 'Page numbers PDF' },
-	{ slug: 'header-footer-pdf', fixture: 'report.pdf', options: { left: 'Internal draft' }, label: 'Header/footer PDF' },
+	{
+		slug: 'header-footer-pdf',
+		fixture: 'report.pdf',
+		options: { left: 'Internal draft' },
+		label: 'Header/footer PDF'
+	},
 	{ slug: 'image-to-pdf', fixture: 'pixel.png', options: { mode: 'combined' }, label: 'Image→PDF' },
 	{
 		slug: 'heic-to-jpg',
@@ -183,7 +213,8 @@ const regressions = [];
 const ITERATIONS = Number(process.env.PERF_ITERATIONS ?? 5);
 // `npm run test:perf` compares against the recorded baseline; --update records it.
 const UPDATE = process.argv.includes('--update');
-const previous = existsSync(OUT_FILE) && !UPDATE ? JSON.parse(await readFile(OUT_FILE, 'utf-8')) : null;
+const previous =
+	existsSync(OUT_FILE) && !UPDATE ? JSON.parse(await readFile(OUT_FILE, 'utf-8')) : null;
 // A baseline older than this format is a flat map of pipelines with no calibration.
 const previousPipelines = previous ? (previous.pipelines ?? previous) : null;
 const previousCalibration = previous?.calibration_ms ?? null;
@@ -306,7 +337,9 @@ try {
 							}
 						});
 						observer.observe({ entryTypes: ['longtask'] });
-					} catch {}
+					} catch {
+						// Long-task observation is best-effort; older browsers lack the entry type.
+					}
 				});
 
 				await page.goto(`${BASE}/${slug}`, { waitUntil: 'networkidle' });
@@ -380,7 +413,10 @@ try {
 			} catch (error) {
 				// One tool that cannot convert must not take the whole table with it,
 				// but it must not read as a pass either: it becomes a gate failure.
-				failure = error instanceof Error ? (error.message.split('\n')[0] ?? 'unknown error') : String(error);
+				failure =
+					error instanceof Error
+						? (error.message.split('\n')[0] ?? 'unknown error')
+						: String(error);
 			} finally {
 				await context.close();
 			}
@@ -388,7 +424,9 @@ try {
 
 		if (failure !== null || wallClockRuns.length === 0) {
 			results[slug] = { label, fixture, failed: failure ?? 'no completed iteration' };
-			console.error(`  ${label.padEnd(LABEL_WIDTH)} | failed: ${failure ?? 'no completed iteration'}`);
+			console.error(
+				`  ${label.padEnd(LABEL_WIDTH)} | failed: ${failure ?? 'no completed iteration'}`
+			);
 			continue;
 		}
 
@@ -457,13 +495,17 @@ try {
 			// `performance.memory` needs Chromium's precise-memory flag; if it
 			// disappears the memory gate would silently pass on every row, so that
 			// is a failure rather than a blank cell.
-			regressions.push(`${slug}: peak_memory_mb was not measurable, so the memory gate could not run`);
+			regressions.push(
+				`${slug}: peak_memory_mb was not measurable, so the memory gate could not run`
+			);
 		} else {
 			const ceiling = memoryLimitMb(before?.peak_memory_mb);
 			if (row.peak_memory_mb > ceiling) {
 				regressions.push(
 					`${slug}: peak_memory_mb ${row.peak_memory_mb} MB > ${ceiling} MB ceiling (${
-						before?.peak_memory_mb ? `baseline ${before.peak_memory_mb} MB` : 'no baseline, absolute backstop'
+						before?.peak_memory_mb
+							? `baseline ${before.peak_memory_mb} MB`
+							: 'no baseline, absolute backstop'
 					})`
 				);
 			}
@@ -497,7 +539,9 @@ try {
 		);
 		console.log(`\nBaseline recorded to ${OUT_FILE} (${Object.keys(recorded).length} rows)`);
 	} else {
-		console.log(`\nCompared against ${OUT_FILE} (allowance ${Math.round((allowance - 1) * 100)}% over baseline at ×${factor.toFixed(2)} hardware)`);
+		console.log(
+			`\nCompared against ${OUT_FILE} (allowance ${Math.round((allowance - 1) * 100)}% over baseline at ×${factor.toFixed(2)} hardware)`
+		);
 		console.log(
 			`Memory ceiling: max(baseline × 1.5, baseline + 8 MB) over the peak sampled main-thread heap during the conversion; ${MEMORY_BACKSTOP_MB} MB absolute backstop for rows without a baseline.`
 		);

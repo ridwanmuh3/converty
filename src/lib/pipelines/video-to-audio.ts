@@ -78,7 +78,8 @@ export const convertVideoToMp3: Converter = async (file, ctx) => {
 
 	const push = (left: Float32Array, right: Float32Array | undefined) => {
 		carryLeft = join(carryLeft, left);
-		if (encoderChannels === 2) carryRight = join(carryRight, right ?? new Float32Array(left.length));
+		if (encoderChannels === 2)
+			carryRight = join(carryRight, right ?? new Float32Array(left.length));
 
 		let offset = 0;
 		while (carryLeft.length - offset >= FRAME_CHUNK) {
@@ -135,7 +136,10 @@ export const convertVideoToMp3: Converter = async (file, ctx) => {
 				const resampled = resampleSamples.push(
 					encoderChannels === 2 ? { left: mix.left, right: mix.right ?? mix.left } : mix
 				);
-				push(resampled.left, encoderChannels === 2 ? (resampled.right ?? resampled.left) : undefined);
+				push(
+					resampled.left,
+					encoderChannels === 2 ? (resampled.right ?? resampled.left) : undefined
+				);
 			},
 			error: (error) => {
 				decodeError = `The audio track could not be decoded (${error.message}).`;

@@ -17,7 +17,8 @@ async function embeddable(file: File): Promise<{ bytes: Uint8Array; type: 'jpg' 
 	const bitmap = await createImageBitmap(file);
 	const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
 	const context = canvas.getContext('2d');
-	if (!context) throw new Error('This browser blocked canvas rendering, so the image cannot be embedded.');
+	if (!context)
+		throw new Error('This browser blocked canvas rendering, so the image cannot be embedded.');
 	context.drawImage(bitmap, 0, 0);
 	bitmap.close();
 	const blob = await canvas.convertToBlob({ type: 'image/png' });
@@ -33,7 +34,8 @@ export const convertImageToPdf: Converter = async (file, ctx) => {
 	const pdf = await PDFDocument.create();
 	pdf.setTitle(file.name.replace(/\.[^.]+$/, ''));
 	pdf.setCreator('Converty (local, in-browser)');
-	const embedded = source.type === 'jpg' ? await pdf.embedJpg(source.bytes) : await pdf.embedPng(source.bytes);
+	const embedded =
+		source.type === 'jpg' ? await pdf.embedJpg(source.bytes) : await pdf.embedPng(source.bytes);
 
 	const mode = ctx.options.pageSize ?? 'a4';
 	let pageWidth: number;

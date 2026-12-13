@@ -21,7 +21,9 @@
 	const homePath = resolve('/');
 
 	function isHome(pathname: string): boolean {
-		return pathname === homePath || `${pathname}/` === homePath || pathname === homePath.slice(0, -1);
+		return (
+			pathname === homePath || `${pathname}/` === homePath || pathname === homePath.slice(0, -1)
+		);
 	}
 
 	async function handleDrop(files: File[]) {

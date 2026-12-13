@@ -50,7 +50,9 @@ function targetPages(input: string | undefined, totalPages: number): number[] {
 function anchorParts(anchor: string): { row: string; column: string } {
 	const [first, second] = anchor.split('-');
 	if (second) return { row: first, column: second };
-	return first === 'center' ? { row: 'middle', column: 'center' } : { row: 'middle', column: first };
+	return first === 'center'
+		? { row: 'middle', column: 'center' }
+		: { row: 'middle', column: first };
 }
 
 /**
@@ -170,10 +172,16 @@ export const convertAnnotatePdf: Converter = async (file, ctx) => {
 	const lastNumber = startAt + Math.max(0, totalPages - 1 - firstNumbered);
 
 	const placement = ctx.options.placement;
-	const stampRows = placement === 'footer' ? (['bottom'] as const) : placement === 'both' ? ROWS : (['top'] as const);
-	const slots = COLUMNS.map((column) => ({ column, text: (ctx.options[column] ?? '').trim() })).filter(
-		(slot) => slot.text.length > 0
-	);
+	const stampRows =
+		placement === 'footer'
+			? (['bottom'] as const)
+			: placement === 'both'
+				? ROWS
+				: (['top'] as const);
+	const slots = COLUMNS.map((column) => ({
+		column,
+		text: (ctx.options[column] ?? '').trim()
+	})).filter((slot) => slot.text.length > 0);
 
 	if (mode === 'watermark' && !watermarkText) {
 		throw new Error('Enter the text to stamp on the pages.');
@@ -183,7 +191,9 @@ export const convertAnnotatePdf: Converter = async (file, ctx) => {
 	}
 
 	const pages = new Set(
-		mode === 'page-numbers' ? targetPages('all', totalPages) : targetPages(ctx.options.range, totalPages)
+		mode === 'page-numbers'
+			? targetPages('all', totalPages)
+			: targetPages(ctx.options.range, totalPages)
 	);
 
 	for (let index = 0; index < totalPages; index += 1) {

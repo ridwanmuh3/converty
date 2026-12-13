@@ -172,9 +172,8 @@ export function createWorkerConverter(slug: string, fallback: Converter): Conver
 			 */
 			const retryOnMainThread = (message: string) => {
 				noteFallback(message);
-				fallback(file, ctx).then(
-					resolve,
-					(error) => reject(error instanceof Error ? error : new Error(message))
+				fallback(file, ctx).then(resolve, (error) =>
+					reject(error instanceof Error ? error : new Error(message))
 				);
 			};
 
@@ -227,7 +226,9 @@ export function createWorkerConverter(slug: string, fallback: Converter): Conver
 				release(family, entry, true);
 				// Always reject: `finish()` above must not turn a failed hand-off into
 				// a promise that never settles, which would leave the job "working".
-				reject(error instanceof Error ? error : new Error('The file could not be passed to the worker.'));
+				reject(
+					error instanceof Error ? error : new Error('The file could not be passed to the worker.')
+				);
 			}
 		});
 	};

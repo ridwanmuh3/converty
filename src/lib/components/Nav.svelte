@@ -6,7 +6,9 @@
 </script>
 
 <header class="navbar">
-	<div class="mx-auto flex h-full max-w-[1200px] items-center justify-between gap-3 px-5 md:px-6 lg:px-8">
+	<div
+		class="mx-auto flex h-full max-w-[1200px] items-center justify-between gap-3 px-5 md:px-6 lg:px-8"
+	>
 		<a href={resolve('/')} class="flex shrink-0 items-center gap-2.5" aria-label="Converty home">
 			<span
 				class="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-primary text-white"

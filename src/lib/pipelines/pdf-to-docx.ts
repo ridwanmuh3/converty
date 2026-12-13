@@ -22,9 +22,10 @@ function columnWidths(rows: Line[], pageWidth: number): number[] {
 	const own = Math.max(...rows.map((row) => row.cells.at(-1)!.width));
 	const pitch = starts.length > 1 ? starts[starts.length - 1] - starts[starts.length - 2] : 0;
 	return starts.map((start, index) => {
-		const span = index + 1 < starts.length
-			? starts[index + 1] - start
-			: Math.min(Math.max(own, pitch), pageWidth - start);
+		const span =
+			index + 1 < starts.length
+				? starts[index + 1] - start
+				: Math.min(Math.max(own, pitch), pageWidth - start);
 		return Math.max(200, Math.round(span * 20));
 	});
 }
@@ -44,12 +45,14 @@ export function buildSection(page: PdfPageText, lines: Line[], docx: Docx) {
 		new Paragraph({
 			heading: heading ? HeadingLevel.HEADING_2 : undefined,
 			spacing: { after: heading ? 160 : 120, line: 276 },
-			children: [new TextRun({
-				text: line.text,
-				bold: heading || line.bold,
-				italics: line.italic ? true : undefined,
-				size: Math.round(line.size * 2)
-			})]
+			children: [
+				new TextRun({
+					text: line.text,
+					bold: heading || line.bold,
+					italics: line.italic ? true : undefined,
+					size: Math.round(line.size * 2)
+				})
+			]
 		});
 
 	// Adjacent lines merge into one paragraph, and into one run for as long as the
@@ -64,10 +67,14 @@ export function buildSection(page: PdfPageText, lines: Line[], docx: Docx) {
 	};
 	const flush = () => {
 		if (!buffer.length) return;
-		children.push(new Paragraph({
-			spacing: { after: 120, line: 276 },
-			children: buffer.map((part) => run(part.text, { size: bodySize, bold: part.bold, italic: part.italic }))
-		}));
+		children.push(
+			new Paragraph({
+				spacing: { after: 120, line: 276 },
+				children: buffer.map((part) =>
+					run(part.text, { size: bodySize, bold: part.bold, italic: part.italic })
+				)
+			})
+		);
 		buffer = [];
 	};
 
@@ -77,31 +84,53 @@ export function buildSection(page: PdfPageText, lines: Line[], docx: Docx) {
 		// table; a two-column page is read column by column, never as a table.
 		if (line.cells.length >= 2) {
 			let end = i + 1;
-			while (end < lines.length && lines[end].band === line.band &&
+			while (
+				end < lines.length &&
+				lines[end].band === line.band &&
 				lines[end].cells.length === line.cells.length &&
 				lines[end].cells.every((cell, column) => Math.abs(cell.x - line.cells[column].x) < 8) &&
-				lines[end].y - lines[end - 1].y < bodySize * 3.5) end++;
+				lines[end].y - lines[end - 1].y < bodySize * 3.5
+			)
+				end++;
 			if (end - i >= 3) {
 				flush();
 				const widths = columnWidths(lines.slice(i, end), page.width);
-				children.push(new Table({
-					width: { size: 100, type: WidthType.PERCENTAGE },
-					columnWidths: widths,
-					rows: lines.slice(i, end).map((row) => new TableRow({
-						children: row.cells.map((cell, column) => new TableCell({
-							width: { size: widths[column], type: WidthType.DXA },
-							children: [paragraph({ text: cell.text, size: row.size, bold: row.bold, italic: row.italic })]
-						}))
-					}))
-				}));
+				children.push(
+					new Table({
+						width: { size: 100, type: WidthType.PERCENTAGE },
+						columnWidths: widths,
+						rows: lines.slice(i, end).map(
+							(row) =>
+								new TableRow({
+									children: row.cells.map(
+										(cell, column) =>
+											new TableCell({
+												width: { size: widths[column], type: WidthType.DXA },
+												children: [
+													paragraph({
+														text: cell.text,
+														size: row.size,
+														bold: row.bold,
+														italic: row.italic
+													})
+												]
+											})
+									)
+								})
+						)
+					})
+				);
 				i = end;
 				previous = undefined;
 				continue;
 			}
 		}
 
-		const heading = line.size > bodySize * 1.22 && line.text.length <= 80 &&
-			!/[.,;:]$/.test(line.text) && line.text.split(' ').length <= 12;
+		const heading =
+			line.size > bodySize * 1.22 &&
+			line.text.length <= 80 &&
+			!/[.,;:]$/.test(line.text) &&
+			line.text.split(' ').length <= 12;
 		if (heading) {
 			flush();
 			children.push(paragraph(line, true));
@@ -137,12 +166,17 @@ export const convertPdfToDocx: Converter = async (file, ctx) => {
 	ctx.onPhase?.('Building Word document');
 	assertHasText(pdf, file);
 	const pages = pdf.pages.map(pageLines);
-	if (!pages.some((lines) => lines.length)) throw new Error(`“${file.name}” contains no extractable text.`);
+	if (!pages.some((lines) => lines.length))
+		throw new Error(`“${file.name}” contains no extractable text.`);
 	for (const lines of pages) for (const line of lines) assertLatin(line.text, file.name);
 
 	const docx = await import('docx');
 	const sections = pdf.pages.map((page, index) => buildSection(page, pages[index], docx));
-	const document = new docx.Document({ creator: 'Browser file converter (local)', title: baseName(file.name), sections });
+	const document = new docx.Document({
+		creator: 'Browser file converter (local)',
+		title: baseName(file.name),
+		sections
+	});
 	ctx.onProgress(0.9);
 	const blob = await docx.Packer.toBlob(document);
 	ctx.onProgress(1);

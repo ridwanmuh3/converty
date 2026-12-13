@@ -55,24 +55,20 @@
 				{totalFiles === 1 ? 'file' : 'files'} detected in this tab. Nothing has been uploaded.
 			</p>
 		</div>
-		<button type="button" class="btn btn-ghost btn-sm" onclick={oncancel}>
-			Cancel
-		</button>
+		<button type="button" class="btn btn-ghost btn-sm" onclick={oncancel}> Cancel </button>
 	</div>
 
 	{#if groups.length > 1}
 		<p class="t-body-sm mt-4 text-body">
-			These file types need different converters. Start with one group — the rest stay waiting
-			for you on this page.
+			These file types need different converters. Start with one group — the rest stay waiting for
+			you on this page.
 		</p>
 	{/if}
 
 	<div class="mt-4 space-y-4">
 		{#each groups as group}
 			<div class="rounded-[var(--radius-md)] border border-line bg-bone/30 p-4">
-				<div
-					class="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 pb-3"
-				>
+				<div class="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 pb-3">
 					<div class="flex items-center gap-2">
 						<span class="badge badge-info font-medium">
 							{group.files.length}

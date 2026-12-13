@@ -24,7 +24,8 @@ export default defineTool({
 	fixedOptions: { format: 'jpeg', quality: String(OUTPUT.jpegQuality) },
 	copy: {
 		tagline: 'iPhone photos into a format everything opens.',
-		description: 'Convert HEIC and HEIF photos from an iPhone or iPad into JPEG, without uploading them.',
+		description:
+			'Convert HEIC and HEIF photos from an iPhone or iPad into JPEG, without uploading them.',
 		fidelity: 'fair',
 		fidelityTitle: 'Re-encoded JPEG',
 		fidelityNote: `The HEIC image is decoded on your device and re-encoded as JPEG at ${Math.round(OUTPUT.jpegQuality * 100)}% quality. Metadata such as camera, location and depth data is not carried over.`,

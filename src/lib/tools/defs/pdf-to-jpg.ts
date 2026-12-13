@@ -23,7 +23,8 @@ export default defineTool({
 	arity: 'one-to-many',
 	copy: {
 		tagline: 'Each page as a JPEG image.',
-		description: 'Render every page of a PDF to a JPEG. One page returns a JPG; longer documents return a ZIP of numbered pages.',
+		description:
+			'Render every page of a PDF to a JPEG. One page returns a JPG; longer documents return a ZIP of numbered pages.',
 		fidelity: 'good',
 		fidelityTitle: 'Rendered pages',
 		fidelityNote: `Pages are rasterised at ${OUTPUT.pdfRenderDpi} dpi (or ${OUTPUT.pdfRenderDpi * 2} dpi), so text becomes pixels. Rendering happens one page at a time, so progress is visible.`,

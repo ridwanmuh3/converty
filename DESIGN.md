@@ -1,286 +1,287 @@
 ---
 name: Toss
 colors:
-  primary: "#1a6fe0"
-  primary-deep: "#155fc4"
-  primary-text: "#1a6fe0"
-  secondary: "#f2f4f6"
-  background: "#ffffff"
-  background-canvas: "#ffffff"
-  background-bone: "#f2f4f6"
-  surface: "#ffffff"
-  surface-card: "#ffffff"
-  surface-dark: "#f2f4f6"
-  surface-deep: "#e5e8eb"
-  foreground: "#191f28"
-  ink: "#191f28"
-  body: "#66717e"
-  charcoal: "#191f28"
-  mute: "#5f6a77"
-  ash: "#333d4b"
-  stone: "#4e5968"
-  on-primary: "#ffffff"
-  on-secondary: "#191f28"
-  on-background: "#191f28"
-  on-surface: "#191f28"
-  on-dark: "#fcfcfc"
-  on-dark-mute: "rgba(252, 252, 252, 0.72)"
-  hairline: "#939597"
-  hairline-strong: "#d1d6db"
-  divider: "#e5e8eb"
-  divider-dark: "#d1d6db"
-  hero-warm: "#3182f6"
-  hero-glow: "#5a9cfa"
-  hero-pink: "#e8f3ff"
-  badge-success: "#03b26c"
-  badge-warning: "#fe9800"
-  badge-info: "#0c7c7c"
-  link: "#1a6fe0"
-  ring-focus: "rgba(49, 130, 246, 0.5)"
+  primary: '#1a6fe0'
+  primary-deep: '#155fc4'
+  primary-text: '#1a6fe0'
+  secondary: '#f2f4f6'
+  background: '#ffffff'
+  background-canvas: '#ffffff'
+  background-bone: '#f2f4f6'
+  surface: '#ffffff'
+  surface-card: '#ffffff'
+  surface-dark: '#f2f4f6'
+  surface-deep: '#e5e8eb'
+  foreground: '#191f28'
+  ink: '#191f28'
+  body: '#66717e'
+  charcoal: '#191f28'
+  mute: '#5f6a77'
+  ash: '#333d4b'
+  stone: '#4e5968'
+  on-primary: '#ffffff'
+  on-secondary: '#191f28'
+  on-background: '#191f28'
+  on-surface: '#191f28'
+  on-dark: '#fcfcfc'
+  on-dark-mute: 'rgba(252, 252, 252, 0.72)'
+  hairline: '#939597'
+  hairline-strong: '#d1d6db'
+  divider: '#e5e8eb'
+  divider-dark: '#d1d6db'
+  hero-warm: '#3182f6'
+  hero-glow: '#5a9cfa'
+  hero-pink: '#e8f3ff'
+  badge-success: '#03b26c'
+  badge-warning: '#fe9800'
+  badge-info: '#0c7c7c'
+  link: '#1a6fe0'
+  ring-focus: 'rgba(49, 130, 246, 0.5)'
 colors-dark:
-  primary: "#1a6fe0"
-  primary-deep: "#155fc4"
-  primary-text: "#6aa8ff"
-  secondary: "#1a1a1a"
-  background: "#0a0a0a"
-  background-canvas: "#0d0d0d"
-  background-bone: "#1a1a1a"
-  surface: "#1a1a1a"
-  surface-card: "#1a1a1a"
-  surface-dark: "#242424"
-  surface-deep: "#2e2e2e"
-  foreground: "#e8e8e8"
-  ink: "#e8e8e8"
-  body: "#b0b0b0"
-  charcoal: "#e8e8e8"
-  mute: "#828282"
-  ash: "#c8c8c8"
-  stone: "#a0a0a0"
-  on-primary: "#ffffff"
-  on-secondary: "#e8e8e8"
-  on-background: "#e8e8e8"
-  on-surface: "#e8e8e8"
-  on-dark: "#fcfcfc"
-  on-dark-mute: "rgba(252, 252, 252, 0.72)"
-  hairline: "#5d5d5d"
-  hairline-strong: "#404040"
-  divider: "#2e2e2e"
-  divider-dark: "#505050"
-  hero-warm: "#3182f6"
-  hero-glow: "#5a9cfa"
-  hero-pink: "#e8f3ff"
-  badge-success: "#03b26c"
-  badge-warning: "#fe9800"
-  badge-info: "#0c7c7c"
-  link: "#5a9cfa"
-  ring-focus: "rgba(49, 130, 246, 0.5)"
+  primary: '#1a6fe0'
+  primary-deep: '#155fc4'
+  primary-text: '#6aa8ff'
+  secondary: '#1a1a1a'
+  background: '#0a0a0a'
+  background-canvas: '#0d0d0d'
+  background-bone: '#1a1a1a'
+  surface: '#1a1a1a'
+  surface-card: '#1a1a1a'
+  surface-dark: '#242424'
+  surface-deep: '#2e2e2e'
+  foreground: '#e8e8e8'
+  ink: '#e8e8e8'
+  body: '#b0b0b0'
+  charcoal: '#e8e8e8'
+  mute: '#828282'
+  ash: '#c8c8c8'
+  stone: '#a0a0a0'
+  on-primary: '#ffffff'
+  on-secondary: '#e8e8e8'
+  on-background: '#e8e8e8'
+  on-surface: '#e8e8e8'
+  on-dark: '#fcfcfc'
+  on-dark-mute: 'rgba(252, 252, 252, 0.72)'
+  hairline: '#5d5d5d'
+  hairline-strong: '#404040'
+  divider: '#2e2e2e'
+  divider-dark: '#505050'
+  hero-warm: '#3182f6'
+  hero-glow: '#5a9cfa'
+  hero-pink: '#e8f3ff'
+  badge-success: '#03b26c'
+  badge-warning: '#fe9800'
+  badge-info: '#0c7c7c'
+  link: '#5a9cfa'
+  ring-focus: 'rgba(49, 130, 246, 0.5)'
 typography:
   display-xl:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "30px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '30px'
     fontWeight: 700
     lineHeight: 1.33
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   display-lg:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "26px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '26px'
     fontWeight: 700
     lineHeight: 1.38
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   heading-lg:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "22px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '22px'
     fontWeight: 700
     lineHeight: 1.36
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   heading-md:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "20px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '20px'
     fontWeight: 600
     lineHeight: 1.4
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   heading-sm:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "20px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '20px'
     fontWeight: 700
     lineHeight: 1.4
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   subtitle:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "16px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '16px'
     fontWeight: 600
     lineHeight: 1.5
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   body-lg:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "16px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '16px'
     fontWeight: 400
     lineHeight: 1.5
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   body-md:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "14px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '14px'
     fontWeight: 400
     lineHeight: 1.57
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   body-sm:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "13px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '13px'
     fontWeight: 400
     lineHeight: 1.54
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   button-md:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "16px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '16px'
     fontWeight: 600
     lineHeight: 1.5
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   button-sm:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "14px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '14px'
     fontWeight: 600
     lineHeight: 1.5
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   caption:
-    fontFamily: "\"Toss Product Sans\", \"Tossface\", \"SF Pro KR\", \"SF Pro Display\", -apple-system, BlinkMacSystemFont, \"Basier Square\", \"Apple SD Gothic Neo\", Roboto, \"Noto Sans KR\", sans-serif"
-    fontSize: "12px"
+    fontFamily: '"Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Basier Square", "Apple SD Gothic Neo", Roboto, "Noto Sans KR", sans-serif'
+    fontSize: '12px'
     fontWeight: 400
     lineHeight: 1.5
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   code-md:
-    fontFamily: "\"SF Mono\", SFMono-Regular, Menlo, Consolas, monospace"
-    fontSize: "14px"
+    fontFamily: '"SF Mono", SFMono-Regular, Menlo, Consolas, monospace'
+    fontSize: '14px'
     fontWeight: 400
     lineHeight: 1.57
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
   code-sm:
-    fontFamily: "\"SF Mono\", SFMono-Regular, Menlo, Consolas, monospace"
-    fontSize: "13px"
+    fontFamily: '"SF Mono", SFMono-Regular, Menlo, Consolas, monospace'
+    fontSize: '13px'
     fontWeight: 400
     lineHeight: 1.5
-    letterSpacing: "normal"
+    letterSpacing: 'normal'
 spacing:
-  xxs: "2px"
-  xs: "4px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "24px"
-  xxl: "32px"
-  xxxl: "48px"
-  section: "96px"
-  band: "160px"
+  xxs: '2px'
+  xs: '4px'
+  sm: '8px'
+  md: '12px'
+  lg: '16px'
+  xl: '24px'
+  xxl: '32px'
+  xxxl: '48px'
+  section: '96px'
+  band: '160px'
 rounded:
-  none: "0"
-  xs: "2px"
-  sm: "4px"
-  md: "8px"
-  lg: "12px"
-  full: "9999px"
+  none: '0'
+  xs: '2px'
+  sm: '4px'
+  md: '8px'
+  lg: '12px'
+  full: '9999px'
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.button-md}"
-    rounded: "{rounded.md}"
-    padding: "12px 24px"
-    height: "44px"
+    backgroundColor: '{colors.primary}'
+    textColor: '{colors.on-primary}'
+    typography: '{typography.button-md}'
+    rounded: '{rounded.md}'
+    padding: '12px 24px'
+    height: '44px'
   button-primary-pressed:
-    backgroundColor: "{colors.primary-deep}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.button-md}"
-    rounded: "{rounded.md}"
+    backgroundColor: '{colors.primary-deep}'
+    textColor: '{colors.on-primary}'
+    typography: '{typography.button-md}'
+    rounded: '{rounded.md}'
   button-secondary:
-    backgroundColor: "{colors.secondary}"
-    textColor: "{colors.on-secondary}"
-    typography: "{typography.button-md}"
-    rounded: "{rounded.md}"
-    padding: "12px 24px"
-    height: "44px"
+    backgroundColor: '{colors.secondary}'
+    textColor: '{colors.on-secondary}'
+    typography: '{typography.button-md}'
+    rounded: '{rounded.md}'
+    padding: '12px 24px'
+    height: '44px'
   text-input:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.sm}"
-    padding: "12px 20px"
-    height: "44px"
+    backgroundColor: '{colors.surface-card}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body-md}'
+    rounded: '{rounded.sm}'
+    padding: '12px 20px'
+    height: '44px'
   select:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.sm}"
-    padding: "12px 20px"
-    height: "44px"
+    backgroundColor: '{colors.surface-card}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body-md}'
+    rounded: '{rounded.sm}'
+    padding: '12px 20px'
+    height: '44px'
   textarea:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.sm}"
-    padding: "12px 20px"
+    backgroundColor: '{colors.surface-card}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body-md}'
+    rounded: '{rounded.sm}'
+    padding: '12px 20px'
   checkbox:
-    backgroundColor: "{colors.surface-card}"
-    borderColor: "{colors.divider}"
-    rounded: "{rounded.sm}"
-    width: "20px"
-    height: "20px"
+    backgroundColor: '{colors.surface-card}'
+    borderColor: '{colors.divider}'
+    rounded: '{rounded.sm}'
+    width: '20px'
+    height: '20px'
   radio:
-    backgroundColor: "{colors.surface-card}"
-    borderColor: "{colors.divider}"
-    rounded: "{rounded.full}"
-    width: "20px"
-    height: "20px"
+    backgroundColor: '{colors.surface-card}'
+    borderColor: '{colors.divider}'
+    rounded: '{rounded.full}'
+    width: '20px'
+    height: '20px'
   switch:
-    backgroundColor: "{colors.divider}"
-    rounded: "{rounded.full}"
-    height: "24px"
+    backgroundColor: '{colors.divider}'
+    rounded: '{rounded.full}'
+    height: '24px'
   badge:
-    backgroundColor: "{colors.badge-success}"
-    textColor: "{colors.on-success}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.sm}"
-    padding: "4px 8px"
+    backgroundColor: '{colors.badge-success}'
+    textColor: '{colors.on-success}'
+    typography: '{typography.caption}'
+    rounded: '{rounded.sm}'
+    padding: '4px 8px'
   card:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.lg}"
-    padding: "24px"
-    shadow: "{elevation.level1}"
+    backgroundColor: '{colors.surface-card}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body-md}'
+    rounded: '{rounded.lg}'
+    padding: '24px'
+    shadow: '{elevation.level1}'
   modal:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.lg}"
-    padding: "24px"
-    shadow: "{elevation.level3}"
+    backgroundColor: '{colors.surface-card}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body-md}'
+    rounded: '{rounded.lg}'
+    padding: '24px'
+    shadow: '{elevation.level3}'
   alert:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.md}"
-    padding: "16px"
+    backgroundColor: '{colors.surface-card}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body-md}'
+    rounded: '{rounded.md}'
+    padding: '16px'
   navbar:
-    backgroundColor: "{colors.background}"
-    textColor: "{colors.ink}"
-    typography: "{typography.button-sm}"
-    rounded: "{rounded.none}"
-    height: "60px"
+    backgroundColor: '{colors.background}'
+    textColor: '{colors.ink}'
+    typography: '{typography.button-sm}'
+    rounded: '{rounded.none}'
+    height: '60px'
   avatar:
-    backgroundColor: "{colors.surface}"
-    rounded: "{rounded.full}"
-    width: "40px"
-    height: "40px"
+    backgroundColor: '{colors.surface}'
+    rounded: '{rounded.full}'
+    width: '40px'
+    height: '40px'
   progress:
-    backgroundColor: "{colors.surface}"
-    rounded: "{rounded.full}"
-    height: "8px"
+    backgroundColor: '{colors.surface}'
+    rounded: '{rounded.full}'
+    height: '8px'
   tabs:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    typography: "{typography.button-sm}"
-    rounded: "{rounded.sm}"
-    height: "44px"
+    backgroundColor: '{colors.surface}'
+    textColor: '{colors.ink}'
+    typography: '{typography.button-sm}'
+    rounded: '{rounded.sm}'
+    height: '44px'
 ---
+
 # Toss Design System
 
 > **Korean fintech super-app — calm, confident, optimistic**
@@ -291,7 +292,7 @@ components:
 
 Toss (토스) is South Korea's leading financial super-app — a mobile-first platform where millions manage money, transfer funds, check credit scores, and pay bills. The design system reflects the brand's core promise: making finance feel effortless.
 
-The emotional response Toss aims to evoke is **calm confidence**. Financial interfaces are historically anxiety-inducing — dense tables, confusing jargon, alarmist reds. Toss inverts this with a palette of serene blues, generous whitespace, and a custom typeface that feels both approachable and authoritative. Every pixel communicates: *your money is safe here.*
+The emotional response Toss aims to evoke is **calm confidence**. Financial interfaces are historically anxiety-inducing — dense tables, confusing jargon, alarmist reds. Toss inverts this with a palette of serene blues, generous whitespace, and a custom typeface that feels both approachable and authoritative. Every pixel communicates: _your money is safe here._
 
 The system is anchored by Toss Blue (`{colors.primary}`), a shade that balances trustworthiness (the stability banks use) with digital-native freshness. The overall mood is optimistic but restrained — no gratuitous gradients, no decorative flourishes that don't serve the financial task at hand. This is a design system built for speed, clarity, and emotional reassurance at scale.
 
@@ -306,6 +307,7 @@ Toss Blue (`{colors.primary}`) is the singular brand anchor — a vivid yet cont
 **The Toss Blue Gradient:** Hero sections use a blue-to-ice gradient from `{colors.hero-warm}` through `{colors.hero-glow}` to `{colors.hero-pink}` — a progression from solid Toss Blue to a luminous, airy tone that evokes clarity and transparency. This is the brand's most expressive moment, reserved for onboarding, marketing pages, and celebratory states.
 
 Supporting accent colors follow fintech conventions but with Toss's characteristic restraint:
+
 - `{colors.badge-success}` — A fresh green for completed transactions, verified badges, and positive financial milestones
 - `{colors.badge-warning}` — Warm amber for cautionary states and pending confirmations
 - `{colors.badge-info}` — Teal for informational prompts and feature discovery
@@ -316,15 +318,15 @@ The link color (`{colors.link}`) mirrors the primary blue, ensuring every clicka
 
 Toss surfaces follow a two-tier hierarchy designed for financial information density:
 
-| Surface | Light | Dark | Usage |
-|---------|-------|------|-------|
-| Background | `{colors.background}` | `{colors-dark.background}` | Page canvas — the foundation |
-| Canvas | `{colors.background-canvas}` | `{colors-dark.background-canvas}` | Full-bleed page sections |
-| Bone | `{colors.background-bone}` | `{colors-dark.background-bone}` | Group backgrounds, table strips |
-| Surface | `{colors.surface}` | `{colors-dark.surface}` | Default interactive surface |
-| Surface Card | `{colors.surface-card}` | `{colors-dark.surface-card}` | Elevated cards, modals |
-| Surface Dark | `{colors.surface-dark}` | `{colors-dark.surface-dark}` | Dark surface variants for contrast |
-| Surface Deep | `{colors.surface-deep}` | `{colors-dark.surface-deep}` | Footer, deep containers |
+| Surface      | Light                        | Dark                              | Usage                              |
+| ------------ | ---------------------------- | --------------------------------- | ---------------------------------- |
+| Background   | `{colors.background}`        | `{colors-dark.background}`        | Page canvas — the foundation       |
+| Canvas       | `{colors.background-canvas}` | `{colors-dark.background-canvas}` | Full-bleed page sections           |
+| Bone         | `{colors.background-bone}`   | `{colors-dark.background-bone}`   | Group backgrounds, table strips    |
+| Surface      | `{colors.surface}`           | `{colors-dark.surface}`           | Default interactive surface        |
+| Surface Card | `{colors.surface-card}`      | `{colors-dark.surface-card}`      | Elevated cards, modals             |
+| Surface Dark | `{colors.surface-dark}`      | `{colors-dark.surface-dark}`      | Dark surface variants for contrast |
+| Surface Deep | `{colors.surface-deep}`      | `{colors-dark.surface-deep}`      | Footer, deep containers            |
 
 In light mode, the progression from `{colors.background-canvas}` through `{colors.surface-deep}` creates increasing visual weight through gray tones — pure white canvas (`{colors.background}`) moves to light bone (`{colors.background-bone}`) for secondary groupings, then to warm gray (`{colors.surface-dark}`) for footer-level depth.
 
@@ -332,15 +334,15 @@ In light mode, the progression from `{colors.background-canvas}` through `{color
 
 The text hierarchy uses a carefully calibrated gray scale that avoids pure black — a decision rooted in readability and emotional warmth:
 
-| Token | Light | Dark | Usage |
-|-------|-------|------|-------|
-| Ink | `{colors.ink}` | `{colors-dark.ink}` | Primary headings, critical financial data |
-| Foreground | `{colors.foreground}` | `{colors-dark.foreground}` | Default body text |
-| Body | `{colors.body}` | `{colors-dark.body}` | Long-form reading, transaction descriptions |
-| Charcoal | `{colors.charcoal}` | `{colors-dark.charcoal}` | Section captions, secondary information |
-| Mute | `{colors.mute}` | `{colors-dark.mute}` | Supporting text, placeholder hints |
-| Ash | `{colors.ash}` | `{colors-dark.ash}` | Tertiary metadata, timestamps |
-| Stone | `{colors.stone}` | `{colors-dark.stone}` | Disabled text, inactive labels |
+| Token      | Light                 | Dark                       | Usage                                       |
+| ---------- | --------------------- | -------------------------- | ------------------------------------------- |
+| Ink        | `{colors.ink}`        | `{colors-dark.ink}`        | Primary headings, critical financial data   |
+| Foreground | `{colors.foreground}` | `{colors-dark.foreground}` | Default body text                           |
+| Body       | `{colors.body}`       | `{colors-dark.body}`       | Long-form reading, transaction descriptions |
+| Charcoal   | `{colors.charcoal}`   | `{colors-dark.charcoal}`   | Section captions, secondary information     |
+| Mute       | `{colors.mute}`       | `{colors-dark.mute}`       | Supporting text, placeholder hints          |
+| Ash        | `{colors.ash}`        | `{colors-dark.ash}`        | Tertiary metadata, timestamps               |
+| Stone      | `{colors.stone}`      | `{colors-dark.stone}`      | Disabled text, inactive labels              |
 
 ### Semantic
 
@@ -357,16 +359,16 @@ The ring-focus (`{colors.ring-focus}`) uses a semi-transparent Toss Blue — ens
 
 Toss's dark mode is an AI-generated adaptation that mirrors the light mode hierarchy with inverted luminosity:
 
-| Token | Light | Dark |
-|-------|-------|------|
-| Primary | `{colors.primary}` | `{colors-dark.primary}` |
-| Background | `{colors.background}` | `{colors-dark.background}` |
+| Token        | Light                   | Dark                         |
+| ------------ | ----------------------- | ---------------------------- |
+| Primary      | `{colors.primary}`      | `{colors-dark.primary}`      |
+| Background   | `{colors.background}`   | `{colors-dark.background}`   |
 | Surface Card | `{colors.surface-card}` | `{colors-dark.surface-card}` |
-| Ink | `{colors.ink}` | `{colors-dark.ink}` |
-| Body | `{colors.body}` | `{colors-dark.body}` |
-| Divider | `{colors.divider}` | `{colors-dark.divider}` |
-| Hairline | `{colors.hairline}` | `{colors-dark.hairline}` |
-| Hero Warm | `{colors.hero-warm}` | `{colors-dark.hero-warm}` |
+| Ink          | `{colors.ink}`          | `{colors-dark.ink}`          |
+| Body         | `{colors.body}`         | `{colors-dark.body}`         |
+| Divider      | `{colors.divider}`      | `{colors-dark.divider}`      |
+| Hairline     | `{colors.hairline}`     | `{colors-dark.hairline}`     |
+| Hero Warm    | `{colors.hero-warm}`    | `{colors-dark.hero-warm}`    |
 
 Brand accent colors (`{colors.primary}`, `{colors.hero-warm}`, `{colors.hero-glow}`, `{colors.hero-pink}`, `{colors.badge-success}`, `{colors.badge-warning}`, `{colors.badge-info}`) remain identical between modes — brand consistency is preserved regardless of ambient lighting.
 
@@ -379,6 +381,7 @@ Brand accent colors (`{colors.primary}`, `{colors.hero-warm}`, `{colors.hero-glo
 Toss uses **Toss Product Sans** as its proprietary typeface — a custom font designed specifically for the Korean fintech ecosystem. It blends the clarity required for financial numerals with the warmth needed for everyday consumer finance.
 
 The full font stack:
+
 ```
 "Toss Product Sans", "Tossface", "SF Pro KR", "SF Pro Display",
 -apple-system, BlinkMacSystemFont, "Basier Square",
@@ -388,28 +391,29 @@ The full font stack:
 This stack prioritizes Toss's own typeface, then falls through Apple's Korean-optimized SF Pro KR (for iOS users), through cross-platform system fonts, to Google's Noto Sans KR for ultimate Korean character coverage. The inclusion of "Tossface" — Toss's emoji font — ensures branded emoji rendering within the app.
 
 For code and monospaced contexts, Toss uses:
+
 ```
 "SF Mono", SFMono-Regular, Menlo, Consolas, monospace
 ```
 
 ### Hierarchy
 
-| Token | Size | Weight | Line Height | Letter Spacing | Use |
-|-------|------|--------|-------------|----------------|-----|
-| display-xl | 30px | 700 | 1.33 | normal | Hero headline — one per page |
-| display-lg | 26px | 700 | 1.38 | normal | Section openers, feature titles |
-| heading-lg | 22px | 700 | 1.36 | normal | Content section headings |
-| heading-md | 20px | 600 | 1.4 | normal | Card titles, modal headings |
-| heading-sm | 20px | 700 | 1.4 | normal | List headers, feature card titles |
-| subtitle | 16px | 600 | 1.5 | normal | Lead paragraphs, description text |
-| body-lg | 16px | 400 | 1.5 | normal | Marketing prose, feature descriptions |
-| body-md | 14px | 400 | 1.57 | normal | Default body — the workhorse text style |
-| body-sm | 13px | 400 | 1.54 | normal | Captions, metadata, timestamps |
-| button-md | 16px | 600 | 1.5 | normal | Primary button labels |
-| button-sm | 14px | 600 | 1.5 | normal | Secondary/compact button labels |
-| caption | 12px | 400 | 1.5 | normal | Footer text, legal disclaimers |
-| code-md | 14px | 400 | 1.57 | normal | Code blocks, formatted data |
-| code-sm | 13px | 400 | 1.5 | normal | Code tabs, inline code |
+| Token      | Size | Weight | Line Height | Letter Spacing | Use                                     |
+| ---------- | ---- | ------ | ----------- | -------------- | --------------------------------------- |
+| display-xl | 30px | 700    | 1.33        | normal         | Hero headline — one per page            |
+| display-lg | 26px | 700    | 1.38        | normal         | Section openers, feature titles         |
+| heading-lg | 22px | 700    | 1.36        | normal         | Content section headings                |
+| heading-md | 20px | 600    | 1.4         | normal         | Card titles, modal headings             |
+| heading-sm | 20px | 700    | 1.4         | normal         | List headers, feature card titles       |
+| subtitle   | 16px | 600    | 1.5         | normal         | Lead paragraphs, description text       |
+| body-lg    | 16px | 400    | 1.5         | normal         | Marketing prose, feature descriptions   |
+| body-md    | 14px | 400    | 1.57        | normal         | Default body — the workhorse text style |
+| body-sm    | 13px | 400    | 1.54        | normal         | Captions, metadata, timestamps          |
+| button-md  | 16px | 600    | 1.5         | normal         | Primary button labels                   |
+| button-sm  | 14px | 600    | 1.5         | normal         | Secondary/compact button labels         |
+| caption    | 12px | 400    | 1.5         | normal         | Footer text, legal disclaimers          |
+| code-md    | 14px | 400    | 1.57        | normal         | Code blocks, formatted data             |
+| code-sm    | 13px | 400    | 1.5         | normal         | Code tabs, inline code                  |
 
 ### Principles
 
@@ -435,18 +439,18 @@ For environments where custom fonts cannot be loaded at all (AMP pages, plain-te
 
 Toss uses a 4px base grid that doubles at each step, creating a rhythm suited for information-dense financial interfaces:
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| xxs | 2px | Hairline borders, micro adjustments |
-| xs | 4px | Icon-to-text gap, inline badge margins |
-| sm | 8px | Tight spacing within compact rows |
-| md | 12px | Default inset, element groups |
-| lg | 16px | Card inset, section internal padding |
-| xl | 24px | Card padding, modal internal margin |
-| xxl | 32px | Section internal, component clusters |
-| xxxl | 48px | Feature spacing, large card groups |
-| section | 96px | Between major page sections |
-| band | 160px | Maximum separation — page hero to content |
+| Token   | Value | Usage                                     |
+| ------- | ----- | ----------------------------------------- |
+| xxs     | 2px   | Hairline borders, micro adjustments       |
+| xs      | 4px   | Icon-to-text gap, inline badge margins    |
+| sm      | 8px   | Tight spacing within compact rows         |
+| md      | 12px  | Default inset, element groups             |
+| lg      | 16px  | Card inset, section internal padding      |
+| xl      | 24px  | Card padding, modal internal margin       |
+| xxl     | 32px  | Section internal, component clusters      |
+| xxxl    | 48px  | Feature spacing, large card groups        |
+| section | 96px  | Between major page sections               |
+| band    | 160px | Maximum separation — page hero to content |
 
 ### Grid
 
@@ -468,17 +472,18 @@ Toss uses a minimal, pure-black-opacity shadow system. Unlike themes that rely o
 
 ### Level Table
 
-| Level | Treatment | Use Case |
-|-------|-----------|----------|
-| Level 0 | `{elevation.level0}` — No shadow | Page background, text blocks, flat surfaces |
-| Level 1 | `{elevation.level1}` — 0px 1px 3px rgba(0,0,0,0.06) | Default cards, subtle surface separation |
-| Level 2 | `{elevation.level2}` — 0px 2px 8px rgba(0,0,0,0.08) | Hovered cards, elevated controls |
-| Level 3 | `{elevation.level3}` — 0px 4px 12px rgba(0,0,0,0.12) | Modals, popovers, dropdown menus |
+| Level   | Treatment                                            | Use Case                                     |
+| ------- | ---------------------------------------------------- | -------------------------------------------- |
+| Level 0 | `{elevation.level0}` — No shadow                     | Page background, text blocks, flat surfaces  |
+| Level 1 | `{elevation.level1}` — 0px 1px 3px rgba(0,0,0,0.06)  | Default cards, subtle surface separation     |
+| Level 2 | `{elevation.level2}` — 0px 2px 8px rgba(0,0,0,0.08)  | Hovered cards, elevated controls             |
+| Level 3 | `{elevation.level3}` — 0px 4px 12px rgba(0,0,0,0.12) | Modals, popovers, dropdown menus             |
 | Level 4 | `{elevation.level4}` — 0px 8px 24px rgba(0,0,0,0.16) | Toast notifications, floating action buttons |
 
 Each level doubles the blur radius and increases opacity progressively — creating a natural-feeling depth curve. Level 1 is barely perceptible (the card simply "exists"), while Level 4 creates clear separation for modal overlays.
 
 Dark mode elevates all shadow opacities to compensate for the dark background:
+
 - Level 1 dark: 0px 1px 3px rgba(0,0,0,0.40)
 - Level 2 dark: 0px 2px 8px rgba(0,0,0,0.50)
 - Level 3 dark: 0px 4px 12px rgba(0,0,0,0.55)
@@ -487,6 +492,7 @@ Dark mode elevates all shadow opacities to compensate for the dark background:
 ### Decorative Depth
 
 Beyond functional elevation, Toss uses a **scrim overlay system** for modal and sheet backgrounds:
+
 - `{colors.overlay}` — `rgba(2, 9, 19, 0.5)` for standard modal backdrops
 - Overlay Heavy — `rgba(2, 9, 19, 0.91)` for full-screen sheet backdrops
 
@@ -500,14 +506,14 @@ In dark mode, the scrim shifts to pure black at equivalent opacities, ensuring c
 
 Toss uses a precise, stepped radius system where each level corresponds to a specific component type:
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| none | 0px | Navbars, full-bleed sections, hero bands |
-| xs | 2px | Micro tags, progress track backgrounds |
-| sm | 4px | Text inputs, selects, checkboxes, badges, tabs |
-| md | 8px | Buttons, alerts, primary interactive elements |
-| lg | 12px | Cards, modals, panels |
-| full | 9999px | Avatars, radio buttons, switches, progress bars, pills |
+| Token | Value  | Usage                                                  |
+| ----- | ------ | ------------------------------------------------------ |
+| none  | 0px    | Navbars, full-bleed sections, hero bands               |
+| xs    | 2px    | Micro tags, progress track backgrounds                 |
+| sm    | 4px    | Text inputs, selects, checkboxes, badges, tabs         |
+| md    | 8px    | Buttons, alerts, primary interactive elements          |
+| lg    | 12px   | Cards, modals, panels                                  |
+| full  | 9999px | Avatars, radio buttons, switches, progress bars, pills |
 
 **The Toss Radius Rule:** Interactive elements use `{rounded.md}` (8px) — generous enough to feel modern and friendly, controlled enough to avoid the frivolousness of pill-shaped buttons in a financial context. Data containers (cards, modals) use `{rounded.lg}` (12px) for more pronounced framing. Selection controls (radio, switch) use `{rounded.full}` (9999px) for clear binary state indication.
 
@@ -526,6 +532,7 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 ### Buttons & Interaction
 
 **Button Primary** — The primary financial action (send money, pay bill, confirm transfer)
+
 - Background `{colors.primary}`, text `{colors.on-primary}`, type `{typography.button-md}`
 - rounded: `{rounded.md}`, padding 12px 24px, height 44px
 - Hover: Deepens to `{colors.primary-deep}` (`#2272eb`)
@@ -535,12 +542,14 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 **Button Primary (Dark Mode)** — Identical bg `{colors.primary}` (`#1a6fe0`) with `{colors-dark.on-primary}` (`#ffffff`) text. Hover shifts to `#155fc4`. White text is used in both modes because dark text on the AA-safe blue falls below 4.5:1.
 
 **Button Secondary** — For secondary actions, cancellations, dismissals
+
 - Background `{colors.secondary}`, text `{colors.on-secondary}`, type `{typography.button-md}`
 - rounded: `{rounded.md}`, padding 12px 24px, height 44px
 - Hover: `{colors.secondary}` hover state (`#e5e8eb`)
 - Border: `{colors.hairline-strong}` (`#d1d6db`) for clear distinction from primary
 
 **Button Ghost** — For tertiary navigation actions within cards
+
 - Background transparent, text `{colors.ink}`
 - Hover: `{colors.background-bone}` (`#f2f4f6`) background
 - No border — relies on context within container
@@ -548,6 +557,7 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 ### Inputs & Selection
 
 **Text Input** — The most common data entry component in a financial app
+
 - Background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.body-md}`
 - rounded: `{rounded.sm}` (4px — subtle, not distracting), padding 12px 20px, height 44px
 - Border: 1px solid `{colors.hairline}` (`#939597`)
@@ -556,30 +566,35 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 - Error: Border shifts to `{colors.danger}` (`#f04452`)
 
 **Select** — Dropdown for account selection, category choice
+
 - Background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.body-md}`
 - rounded: `{rounded.sm}`, padding 12px 20px, height 44px
 - Custom chevron icon in `{colors.mute}`
 - Focus state matches text input
 
 **Textarea** — Multi-line input for notes, memo fields
+
 - Background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.body-md}`
 - rounded: `{rounded.sm}`, padding 12px 20px
 - Min-height: 88px (equivalent to 2 lines of text)
 - No fixed height — grows with content
 
 **Checkbox** — Binary selection for terms, toggles, multi-select
+
 - Shape: `{rounded.sm}` (4px) — square with subtle rounding
 - Background `{colors.surface-card}`, border `{colors.divider}` (`#e5e8eb`), 20px × 20px
 - Checked: Background `{colors.primary}`, checkmark in white
 - Focus: `{colors.ring-focus}` outline
 
 **Radio** — Single-selection within option groups
+
 - Shape: `{rounded.full}` (circular), 20px × 20px
 - Background `{colors.surface-card}`, border `{colors.divider}` (`#e5e8eb`)
 - Selected: Inner dot in `{colors.primary}`, 10px diameter (50% of container)
 - Focus: `{colors.ring-focus}` outline
 
 **Switch** — Immediate-action toggle for feature settings
+
 - Shape: `{rounded.full}` (pill), height 24px
 - Background (off): `{colors.divider}` (`#e5e8eb`)
 - Background (on): `{colors.primary}` (`#3182f6`)
@@ -589,12 +604,14 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 ### Chips & Controls
 
 **Badge** — Status indicators, notification counts, labels
+
 - Success: Background `{colors.badge-success}`, text `{colors.on-success}` (`#1a1a1a`)
 - Warning: Background `{colors.badge-warning}`, text `{colors.on-warning}` (`#1a1a1a`)
 - Info: Background `{colors.badge-info}`, text `{colors.on-info}` (`#ffffff`)
 - rounded: `{rounded.sm}` (4px), padding 4px 8px, type `{typography.caption}`
 
 **Tabs** — Content section navigation
+
 - Background `{colors.surface}`, text `{colors.ink}`, type `{typography.button-sm}`
 - rounded: `{rounded.sm}` (4px), height 44px
 - Active tab: Background `{colors.surface-card}`, text `{colors.primary}`
@@ -604,6 +621,7 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 ### Data & Containers
 
 **Card** — The fundamental container for financial data presentation
+
 - Background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.body-md}`
 - rounded: `{rounded.lg}` (12px), padding 24px
 - Shadow: `{elevation.level1}` for default state
@@ -611,6 +629,7 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 - Border: `{colors.hairline}` for card groups that need separation without elevation
 
 **Modal** — Transaction confirmations, account addition, feature dialogs
+
 - Background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.body-md}`
 - rounded: `{rounded.lg}` (12px), padding 24px
 - Shadow: `{elevation.level3}` for clear modal elevation
@@ -618,6 +637,7 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 - Header: `{typography.heading-md}` for title
 
 **Accordion** — Expandable sections for FAQs, transaction details
+
 - Background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.body-md}`
 - Border-bottom: 1px `{colors.divider}` between items
 - Chevron icon rotates 180° on expand
@@ -625,6 +645,7 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 - Transition: 250ms `{animation.duration.standard}` height animation
 
 **Table** — Transaction histories, account lists, payment schedules
+
 - Background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.body-sm}`
 - Header: `{typography.caption}` in `{colors.mute}`, background `{colors.background-bone}`
 - Row border: 1px `{colors.divider}` between rows
@@ -632,6 +653,7 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 - Tabular numerals via `font-variant-numeric: tabular-nums`
 
 **Progress Bar** — Loan repayment progress, savings goals, KYC completion
+
 - Background `{colors.surface}` (`#ffffff`), fill `{colors.primary}` (`#3182f6`)
 - rounded: `{rounded.full}` (pill), height 8px
 - Fill transition: `{animation.duration.standard}` with `{animation.easing.default}`
@@ -640,18 +662,21 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 ### Feedback Components
 
 **Alert** — Transaction status feedback, error messages, success confirmations
+
 - Background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.body-md}`
 - rounded: `{rounded.md}` (8px), padding 16px
 - Left border accent: 4px solid semantic color (success `{colors.badge-success}`, danger `{colors.danger}`, info `{colors.badge-info}`, warning `{colors.badge-warning}`)
 - Icon: 20px × 20px in the same semantic color
 
 **Tooltip** — Explanatory text on hover/focus for financial jargon
+
 - Background `{colors.ink}` (`#191f28`), text white
 - rounded: `{rounded.sm}` (4px), padding 8px 12px
 - type: `{typography.body-sm}`
 - z-index: `{zIndex.tooltip}` (600)
 
 **Loading (Skeleton)** — Placeholder during data fetch for account balances
+
 - Background: `{colors.background-bone}` with shimmer animation
 - rounded: `{rounded.sm}` (4px)
 - Animation: 1500ms shimmer sweep at 45° angle
@@ -659,6 +684,7 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 ### Navigation
 
 **Navbar** — Top-level app navigation
+
 - Background `{colors.background}`, text `{colors.ink}`, type `{typography.button-sm}`
 - rounded: `{rounded.none}`, height 60px
 - Bottom border: 1px `{colors.divider}`
@@ -666,7 +692,8 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 - Contains: App logo/name (left), navigation links (center), profile/actions (right)
 
 **Dropdown** — Account switching, filter selection, overflow menus
-- Background `{colors.surface-card}`, text `{colors.ink}` 
+
+- Background `{colors.surface-card}`, text `{colors.ink}`
 - rounded: `{rounded.md}` (8px)
 - Shadow: `{elevation.level3}`
 - Items: Height 44px, padding 12px 16px, `{typography.body-md}`
@@ -704,12 +731,12 @@ Toss uses a precise, stepped radius system where each level corresponds to a spe
 
 ### Breakpoints
 
-| Name | Width | Key Changes |
-|------|-------|-------------|
-| Mobile | 375px (base) | Single-column layout, 20px gutters, full-width buttons |
-| Tablet | 768px | Two-column cards, 24px gutters, side-by-side form fields |
-| Desktop | 1280px | Multi-column layout, 32px gutters, max-width content container (1200px) |
-| Wide | 1920px | Expanded content area, multi-panel layouts, side navigation |
+| Name    | Width        | Key Changes                                                             |
+| ------- | ------------ | ----------------------------------------------------------------------- |
+| Mobile  | 375px (base) | Single-column layout, 20px gutters, full-width buttons                  |
+| Tablet  | 768px        | Two-column cards, 24px gutters, side-by-side form fields                |
+| Desktop | 1280px       | Multi-column layout, 32px gutters, max-width content container (1200px) |
+| Wide    | 1920px       | Expanded content area, multi-panel layouts, side navigation             |
 
 ### Touch Targets
 

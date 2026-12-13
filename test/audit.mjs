@@ -74,7 +74,8 @@ async function contrastIssues(page, selector) {
 					style.visibility === 'hidden' ||
 					Number(style.opacity) === 0 ||
 					element.closest('[aria-hidden="true"]')
-				) continue;
+				)
+					continue;
 				const fg = parseRgb(style.color);
 				if (!fg) continue;
 				const size = parseFloat(style.fontSize);
@@ -82,7 +83,8 @@ async function contrastIssues(page, selector) {
 				const large = size >= 24 || (size >= 18.66 && weight >= 700);
 				const value = ratio(fg, backgroundOf(element));
 				if (value < (large ? 3 : 4.5)) {
-					const classes = typeof element.className === 'string' ? element.className.split(' ')[0] : '';
+					const classes =
+						typeof element.className === 'string' ? element.className.split(' ')[0] : '';
 					issues.push(
 						`${element.tagName.toLowerCase()}${classes ? '.' + classes : ''} "${text.slice(0, 24)}" ${value.toFixed(2)}`
 					);
@@ -149,18 +151,46 @@ for (const viewport of [
 
 	check(`${viewport.name}: no horizontal overflow`, metrics.overflow <= 1, `${metrics.overflow}px`);
 	check(`${viewport.name}: nav is 60px`, metrics.navHeight === '60px', metrics.navHeight);
-	check(`${viewport.name}: cards use 12px radius`, metrics.cardRadius === '12px', metrics.cardRadius);
-	check(`${viewport.name}: cards use 24px padding`, metrics.cardPadding === '24px', metrics.cardPadding);
+	check(
+		`${viewport.name}: cards use 12px radius`,
+		metrics.cardRadius === '12px',
+		metrics.cardRadius
+	);
+	check(
+		`${viewport.name}: cards use 24px padding`,
+		metrics.cardPadding === '24px',
+		metrics.cardPadding
+	);
 	check(
 		`${viewport.name}: primary button uses AA-safe blue`,
 		metrics.primaryBackground === 'rgb(26, 111, 224)',
 		metrics.primaryBackground
 	);
-	check(`${viewport.name}: buttons use 8px radius`, metrics.primaryRadius === '8px', metrics.primaryRadius);
-	check(`${viewport.name}: all buttons ≥ 44px tall`, metrics.buttons.every((b) => b.height >= 44), JSON.stringify(metrics.buttons.filter((b) => b.height < 44)));
-	check(`${viewport.name}: display-xl is 30px/700`, metrics.h1Size === '30px' && metrics.h1Weight === '700', `${metrics.h1Size}/${metrics.h1Weight}`);
-	check(`${viewport.name}: line-height matches 1.33`, metrics.h1LineHeight.startsWith('39.9'), metrics.h1LineHeight);
-	check(`${viewport.name}: no pure-black text`, metrics.black.length === 0, metrics.black.join(','));
+	check(
+		`${viewport.name}: buttons use 8px radius`,
+		metrics.primaryRadius === '8px',
+		metrics.primaryRadius
+	);
+	check(
+		`${viewport.name}: all buttons ≥ 44px tall`,
+		metrics.buttons.every((b) => b.height >= 44),
+		JSON.stringify(metrics.buttons.filter((b) => b.height < 44))
+	);
+	check(
+		`${viewport.name}: display-xl is 30px/700`,
+		metrics.h1Size === '30px' && metrics.h1Weight === '700',
+		`${metrics.h1Size}/${metrics.h1Weight}`
+	);
+	check(
+		`${viewport.name}: line-height matches 1.33`,
+		metrics.h1LineHeight.startsWith('39.9'),
+		metrics.h1LineHeight
+	);
+	check(
+		`${viewport.name}: no pure-black text`,
+		metrics.black.length === 0,
+		metrics.black.join(',')
+	);
 	check(`${viewport.name}: one card per tool`, metrics.toolCards >= 4, String(metrics.toolCards));
 
 	const bodyContrast = contrast(parseColor(metrics.bodyColor), parseColor(metrics.pageBackground));
@@ -182,7 +212,11 @@ for (const viewport of [
 		text: getComputedStyle(document.querySelector('main p')).color,
 		card: getComputedStyle(document.querySelector('.card')).backgroundColor
 	}));
-	check(`${viewport.name}: dark canvas is #0a0a0a`, dark.background === 'rgb(10, 10, 10)', dark.background);
+	check(
+		`${viewport.name}: dark canvas is #0a0a0a`,
+		dark.background === 'rgb(10, 10, 10)',
+		dark.background
+	);
 	check(`${viewport.name}: dark card is #1a1a1a`, dark.card === 'rgb(26, 26, 26)', dark.card);
 	const darkContrast = contrast(parseColor(dark.text), parseColor(dark.background));
 	check(`${viewport.name}: dark body contrast ≥ 4.5`, darkContrast >= 4.5, darkContrast.toFixed(2));
@@ -234,7 +268,11 @@ for (const slug of [
 	}));
 	check(`${slug}: has a single h1`, Boolean(structure.h1));
 	check(`${slug}: shows the compact 1-2-3 strip`, structure.strip);
-	check(`${slug}: exactly one sidebar card`, structure.sideCards === 1, String(structure.sideCards));
+	check(
+		`${slug}: exactly one sidebar card`,
+		structure.sideCards === 1,
+		String(structure.sideCards)
+	);
 	check(`${slug}: has a drop zone`, structure.dropzone);
 	check(
 		`${slug}: file input is labelled by the drop zone`,
@@ -245,7 +283,11 @@ for (const slug of [
 	check(`${slug}: no horizontal overflow`, structure.overflow <= 1, `${structure.overflow}px`);
 
 	const toolIssues = await contrastIssues(page, 'main');
-	check(`${slug}: every text style meets AA contrast`, toolIssues.length === 0, toolIssues.slice(0, 6).join(' | '));
+	check(
+		`${slug}: every text style meets AA contrast`,
+		toolIssues.length === 0,
+		toolIssues.slice(0, 6).join(' | ')
+	);
 }
 
 // Converter page with a loaded batch, on the smallest viewport.
@@ -266,7 +308,10 @@ for (const slug of [
 
 	const state = await page.evaluate(() => {
 		const buttons = [...document.querySelectorAll('button.btn')]
-			.map((element) => ({ height: Math.round(element.getBoundingClientRect().height), text: element.textContent?.trim().slice(0, 20) }))
+			.map((element) => ({
+				height: Math.round(element.getBoundingClientRect().height),
+				text: element.textContent?.trim().slice(0, 20)
+			}))
 			.filter((button) => button.height > 0);
 		return {
 			overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -276,9 +321,21 @@ for (const slug of [
 		};
 	});
 
-	check('converter/mobile: no horizontal overflow with files', state.overflow <= 1, `${state.overflow}px`);
-	check('converter/mobile: all buttons ≥ 44px', state.buttons.every((button) => button.height >= 44), JSON.stringify(state.buttons));
-	check('converter/mobile: wrong file type is rejected, not queued', state.queued === 0 && state.notices >= 3, `${state.queued} queued / ${state.notices} notices`);
+	check(
+		'converter/mobile: no horizontal overflow with files',
+		state.overflow <= 1,
+		`${state.overflow}px`
+	);
+	check(
+		'converter/mobile: all buttons ≥ 44px',
+		state.buttons.every((button) => button.height >= 44),
+		JSON.stringify(state.buttons)
+	);
+	check(
+		'converter/mobile: wrong file type is rejected, not queued',
+		state.queued === 0 && state.notices >= 3,
+		`${state.queued} queued / ${state.notices} notices`
+	);
 	await page.close();
 }
 
@@ -294,7 +351,9 @@ for (const slug of [
 
 	const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
 	await page.goto(`${BASE}/pdf-editor/`, { waitUntil: 'networkidle' });
-	await page.setInputFiles('input[type=file]', [{ name: 'pages.pdf', mimeType: 'application/pdf', buffer: pdf }]);
+	await page.setInputFiles('input[type=file]', [
+		{ name: 'pages.pdf', mimeType: 'application/pdf', buffer: pdf }
+	]);
 	await page.waitForSelector('ol[aria-label="Pages in output order"] li', { timeout: 30_000 });
 	// Thumbnails render one page at a time in the viewport; let the first ones land.
 	await page.waitForTimeout(1_500);
@@ -306,7 +365,9 @@ for (const slug of [
 				return {
 					height: Math.round(rect.height),
 					width: Math.round(rect.width),
-					text: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 24)
+					text: (element.getAttribute('aria-label') ?? element.textContent ?? '')
+						.trim()
+						.slice(0, 24)
 				};
 			})
 			.filter((button) => button.width > 0 && button.height > 0);
@@ -324,7 +385,11 @@ for (const slug of [
 		state.buttons.every((button) => button.height >= 44 && button.width >= 44),
 		JSON.stringify(state.buttons.filter((button) => button.height < 44 || button.width < 44))
 	);
-	check('editor/mobile: every image has alt text', state.imagesWithoutAlt === 0, String(state.imagesWithoutAlt));
+	check(
+		'editor/mobile: every image has alt text',
+		state.imagesWithoutAlt === 0,
+		String(state.imagesWithoutAlt)
+	);
 
 	const editorIssues = await contrastIssues(page, 'main, footer, header');
 	check(
@@ -395,11 +460,21 @@ const seenDescriptions = new Map();
 				lang: document.documentElement.lang,
 				h1s: document.querySelectorAll('h1').length,
 				favicon: Boolean(document.querySelector('link[rel="icon"]')),
-				imagesWithoutAlt: [...document.querySelectorAll('img')].filter((image) => !image.alt).map((image) => image.src)
+				imagesWithoutAlt: [...document.querySelectorAll('img')]
+					.filter((image) => !image.alt)
+					.map((image) => image.src)
 			};
 		});
-		check(`seo/${key}: title is descriptive and short`, head.title.length >= 15 && head.title.length <= 70, `${head.title.length} chars`);
-		check(`seo/${key}: description within 50–200`, head.description.length >= 50 && head.description.length <= 200, `${head.description.length} chars`);
+		check(
+			`seo/${key}: title is descriptive and short`,
+			head.title.length >= 15 && head.title.length <= 70,
+			`${head.title.length} chars`
+		);
+		check(
+			`seo/${key}: description within 50–200`,
+			head.description.length >= 50 && head.description.length <= 200,
+			`${head.description.length} chars`
+		);
 		check(
 			`seo/${key}: canonical points at the published URL`,
 			head.canonical === `${SITE_ORIGIN}${BASE_DIR}/${path}`,
@@ -415,14 +490,22 @@ const seenDescriptions = new Map();
 		check(`seo/${key}: lang attribute`, head.lang === 'en', head.lang || '(missing)');
 		check(`seo/${key}: exactly one h1`, head.h1s === 1, String(head.h1s));
 		check(`seo/${key}: favicon`, head.favicon);
-		check(`seo/${key}: every image has alt text`, head.imagesWithoutAlt.length === 0, head.imagesWithoutAlt.slice(0, 2).join(', '));
+		check(
+			`seo/${key}: every image has alt text`,
+			head.imagesWithoutAlt.length === 0,
+			head.imagesWithoutAlt.slice(0, 2).join(', ')
+		);
 		if (seenTitles.has(head.title)) {
 			check(`seo/${key}: title is unique`, false, `duplicates ${seenTitles.get(head.title)}`);
 		} else {
 			seenTitles.set(head.title, key);
 		}
 		if (seenDescriptions.has(head.description)) {
-			check(`seo/${key}: description is unique`, false, `duplicates ${seenDescriptions.get(head.description)}`);
+			check(
+				`seo/${key}: description is unique`,
+				false,
+				`duplicates ${seenDescriptions.get(head.description)}`
+			);
 		} else {
 			seenDescriptions.set(head.description, key);
 		}
@@ -471,12 +554,28 @@ async function vitalsCheck(name, suffix) {
 		return {
 			...window.__cumulative,
 			requests: entries.length + (navigation ? 1 : 0),
-			kb: Math.round((entries.reduce((sum, entry) => sum + bytes(entry), 0) + (navigation ? bytes(navigation) : 0)) / 1024),
-			jsKb: Math.round(entries.filter((entry) => entry.initiatorType === 'script').reduce((sum, entry) => sum + bytes(entry), 0) / 1024)
+			kb: Math.round(
+				(entries.reduce((sum, entry) => sum + bytes(entry), 0) +
+					(navigation ? bytes(navigation) : 0)) /
+					1024
+			),
+			jsKb: Math.round(
+				entries
+					.filter((entry) => entry.initiatorType === 'script')
+					.reduce((sum, entry) => sum + bytes(entry), 0) / 1024
+			)
 		};
 	});
-	check(`perf/${name}: first paint under 2.5s`, vitals.fcp > 0 && vitals.fcp < 2500, `${Math.round(vitals.fcp)}ms`);
-	check(`perf/${name}: largest paint under 2.5s`, vitals.lcp > 0 && vitals.lcp < 2500, `${Math.round(vitals.lcp)}ms`);
+	check(
+		`perf/${name}: first paint under 2.5s`,
+		vitals.fcp > 0 && vitals.fcp < 2500,
+		`${Math.round(vitals.fcp)}ms`
+	);
+	check(
+		`perf/${name}: largest paint under 2.5s`,
+		vitals.lcp > 0 && vitals.lcp < 2500,
+		`${Math.round(vitals.lcp)}ms`
+	);
 	check(`perf/${name}: layout shift negligible`, vitals.cls < 0.1, vitals.cls.toFixed(3));
 	check(`perf/${name}: ≤ 40 requests`, vitals.requests <= 40, String(vitals.requests));
 	check(`perf/${name}: ≤ 500 KB transferred`, vitals.kb <= 500, `${vitals.kb} KB`);

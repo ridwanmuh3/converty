@@ -5,7 +5,6 @@ import {
 	EMU_MM,
 	TWIP_MM,
 	type Align,
-	type Atom,
 	type Block,
 	type Cell,
 	type DocModel,
@@ -30,7 +29,9 @@ const DEFAULT_COLOR: [number, number, number] = [25, 31, 40];
 /* ------------------------------------------------------------------ */
 
 const kids = (el: Element | undefined | null, ns: string, local: string): Element[] =>
-	!el?.children ? [] : Array.from(el.children).filter((c) => c.namespaceURI === ns && c.localName === local);
+	!el?.children
+		? []
+		: Array.from(el.children).filter((c) => c.namespaceURI === ns && c.localName === local);
 
 const kid = (el: Element | undefined | null, ns: string, local: string): Element | undefined =>
 	kids(el, ns, local)[0];
@@ -38,7 +39,8 @@ const kid = (el: Element | undefined | null, ns: string, local: string): Element
 const all = (el: Element | Document, ns: string, local: string): Element[] =>
 	Array.from(el.getElementsByTagNameNS(ns, local));
 
-const wKid = (el: Element | undefined | null, local: string): Element | undefined => kid(el, W, local);
+const wKid = (el: Element | undefined | null, local: string): Element | undefined =>
+	kid(el, W, local);
 const wKids = (el: Element | undefined | null, local: string): Element[] => kids(el, W, local);
 
 const wAttr = (el: Element | undefined | null, name: string): string | null =>
@@ -171,7 +173,10 @@ function mergePara(base: ParaProps, over: ParaProps): ParaProps {
 }
 
 function mergeRun(base: RunProps, over: RunProps): RunProps {
-	return { ...base, ...Object.fromEntries(Object.entries(over).filter(([, v]) => v !== undefined)) };
+	return {
+		...base,
+		...Object.fromEntries(Object.entries(over).filter(([, v]) => v !== undefined))
+	};
 }
 
 /* ------------------------------------------------------------------ */
@@ -234,7 +239,11 @@ const resolveTarget = (base: string, target: string): string => {
 
 const baseDir = (path: string): string => path.slice(0, path.lastIndexOf('/') + 1);
 
-function loadStyles(xmlText: string): { styles: Map<string, StyleDef>; pPr: ParaProps; rPr: RunProps } {
+function loadStyles(xmlText: string): {
+	styles: Map<string, StyleDef>;
+	pPr: ParaProps;
+	rPr: RunProps;
+} {
 	const styles = new Map<string, StyleDef>();
 	let pPr: ParaProps = {};
 	let rPr: RunProps = {};
@@ -251,7 +260,9 @@ function loadStyles(xmlText: string): { styles: Map<string, StyleDef>; pPr: Para
 			const id = wAttr(style, 'styleId');
 			if (!id) continue;
 			styles.set(id, {
-				basedOn: wKid(style, 'basedOn') ? (wAttr(wKid(style, 'basedOn') as Element, 'val') ?? undefined) : undefined,
+				basedOn: wKid(style, 'basedOn')
+					? (wAttr(wKid(style, 'basedOn') as Element, 'val') ?? undefined)
+					: undefined,
 				pPr: parsePPr(wKid(style, 'pPr')),
 				rPr: parseRPr(wKid(style, 'rPr'))
 			});
@@ -280,7 +291,9 @@ function loadNumbering(xmlText: string): {
 		const levels: LevelDef[] = [];
 		for (const lvl of wKids(abs, 'lvl')) {
 			const ilvl = num(wAttr(lvl, 'ilvl')) ?? 0;
-			const fmt = wKid(lvl, 'numFmt') ? (wAttr(wKid(lvl, 'numFmt') as Element, 'val') ?? 'bullet') : 'bullet';
+			const fmt = wKid(lvl, 'numFmt')
+				? (wAttr(wKid(lvl, 'numFmt') as Element, 'val') ?? 'bullet')
+				: 'bullet';
 			const textEl = wKid(lvl, 'lvlText');
 			const text = textEl ? (wAttr(textEl, 'val') ?? '•') : '•';
 			const pPr = parsePPr(wKid(lvl, 'pPr'));
@@ -296,7 +309,11 @@ function loadNumbering(xmlText: string): {
 	return { numToAbs, absLevels };
 }
 
-function markerFor(ctx: ParseCtx, numId: string, ilvl: number): { text: string; leftTw: number; hangingTw: number } {
+function markerFor(
+	ctx: ParseCtx,
+	numId: string,
+	ilvl: number
+): { text: string; leftTw: number; hangingTw: number } {
 	const absId = ctx.numToAbs.get(numId);
 	const levels = absId ? ctx.absLevels.get(absId) : undefined;
 	const level = levels?.[ilvl] ?? LEVEL_FALLBACK(ilvl);
@@ -324,12 +341,27 @@ function markerFor(ctx: ParseCtx, numId: string, ilvl: number): { text: string; 
 
 function toRoman(n: number): string {
 	const map: [number, string][] = [
-		[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'],
-		[50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']
+		[1000, 'M'],
+		[900, 'CM'],
+		[500, 'D'],
+		[400, 'CD'],
+		[100, 'C'],
+		[90, 'XC'],
+		[50, 'L'],
+		[40, 'XL'],
+		[10, 'X'],
+		[9, 'IX'],
+		[5, 'V'],
+		[4, 'IV'],
+		[1, 'I']
 	];
 	let out = '';
 	let v = Math.max(1, n);
-	for (const [value, sym] of map) while (v >= value) { out += sym; v -= value; }
+	for (const [value, sym] of map)
+		while (v >= value) {
+			out += sym;
+			v -= value;
+		}
 	return out;
 }
 
@@ -447,10 +479,8 @@ const MIME_BY_EXT: Record<string, { mime: string; format: 'PNG' | 'JPEG' }> = {
 
 function toDataUrl(bytes: Uint8Array): { dataUrl: string; format: 'PNG' | 'JPEG' } | null {
 	const bin = String.fromCharCode(...bytes.subarray(0, 4));
-	let ext = '';
-	if (bin === '\x89PNG') ext = 'png';
-	else if (bin.startsWith('\xFF\xD8')) ext = 'jpg';
-	else return null;
+	const ext = bin === '\x89PNG' ? 'png' : bin.startsWith('\xFF\xD8') ? 'jpg' : null;
+	if (!ext) return null;
 	const { mime, format } = MIME_BY_EXT[ext];
 	let base64 = '';
 	const CHUNK = 0x8000;
@@ -460,7 +490,11 @@ function toDataUrl(bytes: Uint8Array): { dataUrl: string; format: 'PNG' | 'JPEG'
 	return { dataUrl: `data:${mime};base64,${btoa(base64)}`, format };
 }
 
-function imageFromDrawing(drawing: Element, ctx: ParseCtx, basePart: string): { wMm: number; hMm: number; block: Block } | null {
+function imageFromDrawing(
+	drawing: Element,
+	ctx: ParseCtx,
+	basePart: string
+): { wMm: number; hMm: number; block: Block } | null {
 	const blip = all(drawing, A, 'blip')[0];
 	const rid = blip ? blip.getAttributeNS(R, 'embed') : null;
 	if (!rid) return null;
@@ -485,7 +519,11 @@ function imageFromDrawing(drawing: Element, ctx: ParseCtx, basePart: string): { 
 /* paragraphs                                                          */
 /* ------------------------------------------------------------------ */
 
-function styleAtomsOfRun(ctx: ParseCtx, run: Element, styleId: string | undefined): { style: RunStyle; direct: RunProps } {
+function styleAtomsOfRun(
+	ctx: ParseCtx,
+	run: Element,
+	styleId: string | undefined
+): { style: RunStyle; direct: RunProps } {
 	const rPr = wKid(run, 'rPr');
 	const props = resolveRunStyle(ctx, styleId, parseRPr(rPr));
 	return { style: toRunStyle(props), direct: props };
@@ -508,16 +546,20 @@ function parseParagraph(ctx: ParseCtx, p: Element, basePart: string, out: Block[
 	}
 
 	const align: Align =
-		paraProps.jc === 'center' ? 'center' :
-		paraProps.jc === 'right' || paraProps.jc === 'end' ? 'right' :
-		paraProps.jc === 'both' ? 'justify' :
-		'left';
+		paraProps.jc === 'center'
+			? 'center'
+			: paraProps.jc === 'right' || paraProps.jc === 'end'
+				? 'right'
+				: paraProps.jc === 'both'
+					? 'justify'
+					: 'left';
 
 	const leftTw = paraProps.indLeft ?? listInd?.leftTw ?? 0;
 	const hanging = paraProps.indHanging ?? listInd?.hangingTw;
-	const firstMm = paraProps.indFirst !== undefined
-		? paraProps.indFirst * TWIP_MM - (hanging !== undefined ? hanging * TWIP_MM : 0)
-		: -(hanging ?? 0) * TWIP_MM;
+	const firstMm =
+		paraProps.indFirst !== undefined
+			? paraProps.indFirst * TWIP_MM - (hanging !== undefined ? hanging * TWIP_MM : 0)
+			: -(hanging ?? 0) * TWIP_MM;
 
 	let lineMul = 1.15;
 	if (paraProps.line !== undefined) {
@@ -571,17 +613,26 @@ function parseParagraph(ctx: ParseCtx, p: Element, basePart: string, out: Block[
 					if (node.namespaceURI !== W) continue;
 					if (node.localName === 'fldChar') {
 						const type = wAttr(node, 'fldCharType');
-						if (type === 'begin') { fieldPhase = 'instr'; fieldInstr = ''; }
-						else if (type === 'separate') {
+						if (type === 'begin') {
+							fieldPhase = 'instr';
+							fieldInstr = '';
+						} else if (type === 'separate') {
 							if (fieldPhase === 'instr') {
-								const which = fieldInstr.includes('NUMPAGES') ? 'total' : fieldInstr.includes('PAGE') ? 'page' : null;
+								const which = fieldInstr.includes('NUMPAGES')
+									? 'total'
+									: fieldInstr.includes('PAGE')
+										? 'page'
+										: null;
 								if (which) {
 									para.atoms.push({ kind: 'field', which, style });
 									emitted = true;
 								}
 								fieldPhase = 'result';
 							}
-						} else if (type === 'end') { fieldPhase = 'none'; fieldInstr = ''; }
+						} else if (type === 'end') {
+							fieldPhase = 'none';
+							fieldInstr = '';
+						}
 						continue;
 					}
 					if (node.localName === 'instrText') {
@@ -593,7 +644,9 @@ function parseParagraph(ctx: ParseCtx, p: Element, basePart: string, out: Block[
 						const text = node.textContent ?? '';
 						if (text) {
 							assertLatin(text, ctx.sourceName);
-							para.atoms.push(link ? { kind: 'text', text, style, link } : { kind: 'text', text, style });
+							para.atoms.push(
+								link ? { kind: 'text', text, style, link } : { kind: 'text', text, style }
+							);
 							emitted = true;
 						}
 					} else if (node.localName === 'tab') {
@@ -674,20 +727,8 @@ function PT_MM_FALLBACK(ctx: ParseCtx, styleId: string | undefined): number {
 /* ------------------------------------------------------------------ */
 
 function parseTable(ctx: ParseCtx, tbl: Element, basePart: string, out: Block[]): void {
-	const tblPr = wKid(tbl, 'tblPr');
 	const grid = wKid(tbl, 'tblGrid');
 	const colTwips: number[] = grid ? wKids(grid, 'gridCol').map((c) => num(wAttr(c, 'w')) ?? 0) : [];
-
-	// width mode: pct / dxa / auto
-	let pct = 0;
-	let dxa = 0;
-	const tblW = tblPr ? wKid(tblPr, 'tblW') : undefined;
-	if (tblW) {
-		const type = wAttr(tblW, 'type');
-		const val = num(wAttr(tblW, 'w')) ?? 0;
-		if (type === 'pct') pct = val / 50;
-		else if (type === 'dxa') dxa = val;
-	}
 
 	const rowsRaw = wKids(tbl, 'tr');
 
@@ -713,7 +754,8 @@ function parseTable(ctx: ParseCtx, tbl: Element, basePart: string, out: Block[])
 				const span = wKid(tcPr, 'gridSpan');
 				if (span) colSpan = Math.max(1, num(wAttr(span, 'val')) ?? 1);
 				const vMerge = wKid(tcPr, 'vMerge');
-				if (vMerge) merge = (wAttr(vMerge, 'val') ?? 'continue') === 'restart' ? 'restart' : 'continue';
+				if (vMerge)
+					merge = (wAttr(vMerge, 'val') ?? 'continue') === 'restart' ? 'restart' : 'continue';
 				const shd = wKid(tcPr, 'shd');
 				if (shd) {
 					const fill = wAttr(shd, 'fill');
@@ -728,8 +770,10 @@ function parseTable(ctx: ParseCtx, tbl: Element, basePart: string, out: Block[])
 			}
 			const blocks: Block[] = [];
 			for (const child of Array.from(tc.children)) {
-				if (child.namespaceURI === W && child.localName === 'p') parseParagraph(ctx, child, basePart, blocks);
-				else if (child.namespaceURI === W && child.localName === 'tbl') parseTable(ctx, child, basePart, blocks);
+				if (child.namespaceURI === W && child.localName === 'p')
+					parseParagraph(ctx, child, basePart, blocks);
+				else if (child.namespaceURI === W && child.localName === 'tbl')
+					parseTable(ctx, child, basePart, blocks);
 			}
 			starts.push(column);
 			cells.push({ blocks, shade, colSpan, merge });
@@ -768,12 +812,12 @@ function parseTable(ctx: ParseCtx, tbl: Element, basePart: string, out: Block[])
 	// keeps its text instead of silently dropping it.
 
 	// widths: grid (twips) scaled to the requested table width
-	const widths = colTwips.length
-		? colTwips.map((w) => w * TWIP_MM)
-		: [];
+	const widths = colTwips.length ? colTwips.map((w) => w * TWIP_MM) : [];
 	if (widths.length === 0) {
 		const n = Math.max(
-			...rawRows.map((row) => row.cells.reduce((end, cell, i) => Math.max(end, row.starts[i] + cell.colSpan), 0)),
+			...rawRows.map((row) =>
+				row.cells.reduce((end, cell, i) => Math.max(end, row.starts[i] + cell.colSpan), 0)
+			),
 			1
 		);
 		for (let i = 0; i < n; i += 1) widths.push(0);
@@ -884,7 +928,10 @@ function loadFonts(ctx: ParseCtx): void {
 			const plain = deobfuscate(bytes, key);
 			if (!plain) continue;
 			const style = GUID_SLOT[slot];
-			const entry: EmbeddedFont = { bytes: plain, fileName: `f_${family.replace(/[^A-Za-z0-9]/g, '')}_${style}.ttf` };
+			const entry: EmbeddedFont = {
+				bytes: plain,
+				fileName: `f_${family.replace(/[^A-Za-z0-9]/g, '')}_${style}.ttf`
+			};
 			const bucket = ctx.fonts.get(family) ?? {};
 			bucket[style] = entry;
 			ctx.fonts.set(family, bucket);
@@ -919,7 +966,8 @@ function plainText(blocks: Block[]): string {
 				else if (atom.kind === 'nl') text += '\n';
 			}
 		} else if (block.kind === 'table') {
-			for (const row of block.rows) text += row.map((cell) => plainText(cell.blocks)).join('\t') + '\n';
+			for (const row of block.rows)
+				text += row.map((cell) => plainText(cell.blocks)).join('\t') + '\n';
 		}
 	}
 	return text;
@@ -974,12 +1022,20 @@ export async function parseDocx(file: File): Promise<DocModel> {
 
 	const documentDoc = parseXml(decoder.decode(zip['word/document.xml'] ?? new Uint8Array()));
 	if (!documentDoc) {
-		throw new Error(`“${file.name}” could not be read as a .docx file. It may be damaged or not a Word document.`);
+		throw new Error(
+			`“${file.name}” could not be read as a .docx file. It may be damaged or not a Word document.`
+		);
 	}
 
 	const rels = resolveRelsWithFallback(zip, 'word/_rels/document.xml.rels');
-	const { styles, pPr: defaultPPr, rPr: defaultRPr } = loadStyles(decoder.decode(zip['word/styles.xml'] ?? new Uint8Array()));
-	const { numToAbs, absLevels } = loadNumbering(decoder.decode(zip['word/numbering.xml'] ?? new Uint8Array()));
+	const {
+		styles,
+		pPr: defaultPPr,
+		rPr: defaultRPr
+	} = loadStyles(decoder.decode(zip['word/styles.xml'] ?? new Uint8Array()));
+	const { numToAbs, absLevels } = loadNumbering(
+		decoder.decode(zip['word/numbering.xml'] ?? new Uint8Array())
+	);
 
 	const ctx: ParseCtx = {
 		zip,
@@ -1006,8 +1062,12 @@ export async function parseDocx(file: File): Promise<DocModel> {
 	let blocks: Block[] = [];
 
 	const materialize = () => {
-		const headerPath = refs.get('header') ? resolveTarget('word/', rels.get(refs.get('header')!) ?? '') : '';
-		const footerPath = refs.get('footer') ? resolveTarget('word/', rels.get(refs.get('footer')!) ?? '') : '';
+		const headerPath = refs.get('header')
+			? resolveTarget('word/', rels.get(refs.get('header')!) ?? '')
+			: '';
+		const footerPath = refs.get('footer')
+			? resolveTarget('word/', rels.get(refs.get('footer')!) ?? '')
+			: '';
 		sections.push({
 			geo: { ...geo },
 			header: headerPath ? parsePartBlocks(ctx, headerPath) : [],
@@ -1037,8 +1097,10 @@ export async function parseDocx(file: File): Promise<DocModel> {
 			const content = wKid(child, 'sdtContent');
 			if (content) {
 				for (const inner of Array.from(content.children)) {
-					if (inner.namespaceURI === W && inner.localName === 'p') parseParagraph(ctx, inner, 'word/document.xml', blocks);
-					else if (inner.namespaceURI === W && inner.localName === 'tbl') parseTable(ctx, inner, 'word/document.xml', blocks);
+					if (inner.namespaceURI === W && inner.localName === 'p')
+						parseParagraph(ctx, inner, 'word/document.xml', blocks);
+					else if (inner.namespaceURI === W && inner.localName === 'tbl')
+						parseTable(ctx, inner, 'word/document.xml', blocks);
 				}
 			}
 		} else if (child.localName === 'sectPr') {
@@ -1058,7 +1120,10 @@ export async function parseDocx(file: File): Promise<DocModel> {
 	return model;
 }
 
-function resolveRelsWithFallback(zip: Record<string, Uint8Array>, path: string): Map<string, string> {
+function resolveRelsWithFallback(
+	zip: Record<string, Uint8Array>,
+	path: string
+): Map<string, string> {
 	const bytes = zip[path];
 	if (!bytes) return new Map();
 	return resolveRels(parseXml(new TextDecoder().decode(bytes)));

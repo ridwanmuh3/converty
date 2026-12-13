@@ -171,7 +171,7 @@ export class BatchQueue {
 			.reduce((sum, job) => sum + Math.max(1, job.file.size), 0);
 		if (remainingBytes === 0) return 0;
 		const bytesPerMs = settledBytes / elapsedMs;
-		return Math.max(1, Math.round((remainingBytes / bytesPerMs) / 1000));
+		return Math.max(1, Math.round(remainingBytes / bytesPerMs / 1000));
 	}
 
 	notify(text: string, tone: Notice['tone'] = 'warning'): void {

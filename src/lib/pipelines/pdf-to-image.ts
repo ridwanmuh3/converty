@@ -25,12 +25,16 @@ export const convertPdfToJpg: Converter = async (file, ctx) => {
 		if (name === 'PasswordException') {
 			throw new Error(`“${file.name}” is password-protected. Remove the password, then try again.`);
 		}
-		throw new Error(`“${file.name}” could not be opened as a PDF. It may be damaged or use an unsupported feature.`);
+		throw new Error(
+			`“${file.name}” could not be opened as a PDF. It may be damaged or use an unsupported feature.`
+		);
 	}
 
 	try {
 		if (pdf.numPages > MAX_PAGES) {
-			throw new Error(`“${file.name}” has ${pdf.numPages} pages. The limit is ${MAX_PAGES} pages for image export.`);
+			throw new Error(
+				`“${file.name}” has ${pdf.numPages} pages. The limit is ${MAX_PAGES} pages for image export.`
+			);
 		}
 
 		const requested = Number(ctx.options.scale ?? 1) === 2 ? 2 : 1;
@@ -61,7 +65,8 @@ export const convertPdfToJpg: Converter = async (file, ctx) => {
 			const viewport = page.getViewport({ scale });
 			const canvas = new OffscreenCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
 			const context = canvas.getContext('2d');
-			if (!context) throw new Error('This browser blocked canvas rendering, so pages cannot be exported.');
+			if (!context)
+				throw new Error('This browser blocked canvas rendering, so pages cannot be exported.');
 
 			await page.render({
 				canvas: canvas as unknown as HTMLCanvasElement,

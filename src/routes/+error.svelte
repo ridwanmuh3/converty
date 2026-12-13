@@ -5,5 +5,6 @@
 
 <NotFound
 	status={page.status}
-	message={page.error?.message ?? 'That page does not exist. Pick a converter below and your files stay on your device.'}
+	message={page.error?.message ??
+		'That page does not exist. Pick a converter below and your files stay on your device.'}
 />

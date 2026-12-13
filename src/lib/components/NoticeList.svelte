@@ -15,7 +15,12 @@
 	<div class="mt-4 space-y-2" aria-live="polite">
 		{#each notices as notice (notice.id)}
 			<div class="alert {toneClass[notice.tone]}" role="status">
-				<span class="mt-0.5 shrink-0" class:text-warning={notice.tone === 'warning'} class:text-danger={notice.tone === 'danger'} class:text-info={notice.tone === 'info'}>
+				<span
+					class="mt-0.5 shrink-0"
+					class:text-warning={notice.tone === 'warning'}
+					class:text-danger={notice.tone === 'danger'}
+					class:text-info={notice.tone === 'info'}
+				>
 					<Icon name="alert" size={18} />
 				</span>
 				<p class="flex-1">{notice.text}</p>

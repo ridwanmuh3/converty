@@ -27,7 +27,9 @@ async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
 		if (ext === 'heic' || ext === 'heif') {
 			// The entry points dispatch HEIC to its own decoder; this is the safety
 			// net if a caller ever hands one straight to the canvas path.
-			throw new Error(`“${file.name}” needs the HEIC decoder, which the image pipeline does not load.`);
+			throw new Error(
+				`“${file.name}” needs the HEIC decoder, which the image pipeline does not load.`
+			);
 		}
 		if (typeof Image === 'undefined') {
 			throw new Error(
@@ -69,7 +71,9 @@ export function encodeCanvas(canvas: Canvas, mime: string, quality: number): Pro
 		canvas.toBlob(
 			(blob) => {
 				if (!blob) {
-					reject(new Error('The browser could not encode the image at this size. Try a smaller width.'));
+					reject(
+						new Error('The browser could not encode the image at this size. Try a smaller width.')
+					);
 					return;
 				}
 				if (blob.type !== mime) {

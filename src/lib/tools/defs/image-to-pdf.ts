@@ -1,4 +1,4 @@
-import { LIMITS, OUTPUT } from '#lib/core/limits';
+import { OUTPUT } from '#lib/core/limits';
 import { defineTool } from '../define';
 
 export default defineTool({
@@ -10,7 +10,8 @@ export default defineTool({
 	input: {
 		extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
 		kinds: ['png', 'jpeg', 'webp', 'gif', 'bmp'],
-		acceptAttr: '.png,.jpg,.jpeg,.webp,.gif,.bmp,image/png,image/jpeg,image/webp,image/gif,image/bmp'
+		acceptAttr:
+			'.png,.jpg,.jpeg,.webp,.gif,.bmp,image/png,image/jpeg,image/webp,image/gif,image/bmp'
 	},
 	output: {
 		ext: 'pdf',

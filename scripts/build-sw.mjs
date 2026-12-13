@@ -41,7 +41,8 @@ for (const file of files) {
 	if (pathname.startsWith('_app/immutable/entry/')) shell.add(url(file));
 	else if (/^_app\/immutable\/assets\/.*\.css$/.test(pathname)) shell.add(url(file));
 	else if (/^icons\/.+\.png$/.test(pathname)) shell.add(url(file));
-	else if (/^(manifest\.json|favicon\.svg|theme\.js|robots\.txt)$/.test(pathname)) shell.add(url(file));
+	else if (/^(manifest\.json|favicon\.svg|theme\.js|robots\.txt)$/.test(pathname))
+		shell.add(url(file));
 	else if (pathname === 'index.html') shell.add(url(file).replace(/index\.html$/, ''));
 	else if (/^[^/]+\/index\.html$/.test(pathname) && !pathname.startsWith('404/')) {
 		shell.add(url(file).replace(/index\.html$/, ''));
