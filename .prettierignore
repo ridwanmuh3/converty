@@ -1,0 +1,8 @@
+node_modules/
+.svelte-kit/
+build/
+test/out/
+test/fixtures/
+.screenshots/
+package-lock.json
+static/service-worker.js
