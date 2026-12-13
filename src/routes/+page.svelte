@@ -107,7 +107,7 @@
 		{
 			icon: 'lock',
 			title: 'No account, no email',
-			body: 'Open the page and convert. Nothing is stored, because nothing is collected.'
+			body: 'Open the page and convert. No sign-up, no tracking cookie. Your theme and per-tool options are kept in this browser’s local storage; files never are.'
 		},
 		{
 			icon: 'spark',
@@ -130,7 +130,7 @@
 	const faqs: { q: string; a: string }[] = [
 		{
 			q: 'Are my files uploaded?',
-			a: 'No. This site is a set of static files. When you pick a file, the browser reads it locally and the conversion happens in the tab. Open DevTools → Network while converting: the only requests are for the page’s own scripts and fonts.'
+			a: 'No. This site is a set of static files. When you pick a file, the browser reads it locally and the conversion happens in the tab. Open DevTools → Network while converting: the only requests are for the page’s own scripts, fonts and worker files.'
 		},
 		{
 			q: 'Why isn’t PDF → Word perfect?',
@@ -150,7 +150,7 @@
 		},
 		{
 			q: 'How many files can I convert together?',
-			a: `There is no file-count cap. Each file is capped at ${LIMITS.maxFileBytes / 1024 / 1024} MB and each batch at ${LIMITS.maxTotalBytes / 1024 / 1024} MB of input. Those numbers are client-side caps that keep the tab within browser memory, not a server quota, so they apply the same on every device. Files are converted one at a time, and decoded data can need several times the input size.`
+			a: `There is no file-count cap. Each file is capped at ${LIMITS.maxFileBytes / 1024 / 1024} MB and each batch at ${LIMITS.maxTotalBytes / 1024 / 1024} MB of input. Those numbers are client-side caps that keep the tab within browser memory, not a server quota, so they apply the same on every device. Light conversions run up to two at a time on a capable desktop; heavy pipelines run alone. Decoded data can need several times the input size.`
 		}
 	];
 </script>
@@ -205,7 +205,7 @@
 
 					<ul class="t-body-sm mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-body">
 						<li class="flex items-center gap-1.5">
-							<Icon name="check" size={16} /> Files processed one at a time
+							<Icon name="check" size={16} /> Works offline once loaded
 						</li>
 						<li class="flex items-center gap-1.5">
 							<Icon name="check" size={16} /> No account, no watermark
@@ -367,7 +367,7 @@
 						<p class="t-body-sm font-semibold text-ink">Check it yourself</p>
 						<p class="t-body-sm mt-1 text-body">
 							Open DevTools → Network, then convert a file. No request carries your document — only
-							the page’s own scripts load.
+							the page’s own scripts, fonts and worker files load.
 						</p>
 					</div>
 				</div>
