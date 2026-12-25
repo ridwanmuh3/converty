@@ -3,6 +3,7 @@ import { transformBase64 } from './base64';
 import { transformJsonCsv } from './csv';
 import { transformHashGenerator } from './hash';
 import { transformJson } from './json';
+import { transformJsonToTs } from './json-to-ts';
 import { transformJwtDecoder } from './jwt';
 import { MAX_TEXT_BYTES, utf8Bytes } from './shared';
 import { transformTomlConverter } from './toml';
@@ -45,6 +46,8 @@ export async function runDevTransform(request: DevTransformInput): Promise<DevTr
 			return transformHashGenerator(request.input, request.options);
 		case 'uuid-generator':
 			return transformUuidGenerator(request.input, request.options);
+		case 'json-to-ts':
+			return transformJsonToTs(request.input, request.options);
 	}
 }
 

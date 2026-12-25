@@ -3,6 +3,7 @@ import base64Tool from './defs/base64';
 import hashGenerator from './defs/hash-generator';
 import jsonCsv from './defs/json-csv';
 import jsonFormatter from './defs/json-formatter';
+import jsonToTs from './defs/json-to-ts';
 import jsonYaml from './defs/json-yaml';
 import jwtDecoder from './defs/jwt-decoder';
 import tomlConverter from './defs/toml-converter';
@@ -21,7 +22,8 @@ export const DEV_TOOLS: DevToolDef[] = [
 	urlParser,
 	jwtDecoder,
 	hashGenerator,
-	uuidGenerator
+	uuidGenerator,
+	jsonToTs
 ];
 
 export function validateDevManifest(tools: DevToolDef[]): void {

@@ -11,7 +11,8 @@ export type DevToolSlug =
 	| 'url-parser'
 	| 'jwt-decoder'
 	| 'hash-generator'
-	| 'uuid-generator';
+	| 'uuid-generator'
+	| 'json-to-ts';
 
 export type DevFormat = 'json' | 'yaml' | 'csv' | 'toml';
 

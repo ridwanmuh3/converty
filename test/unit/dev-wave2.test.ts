@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { transformBase64 } from '#lib/dev-tools/transforms/base64';
 import { transformHashGenerator } from '#lib/dev-tools/transforms/hash';
+import { transformJsonToTs } from '#lib/dev-tools/transforms/json-to-ts';
 import { transformJwtDecoder } from '#lib/dev-tools/transforms/jwt';
 import { transformUrlParser } from '#lib/dev-tools/transforms/url';
 import { transformUuidGenerator } from '#lib/dev-tools/transforms/uuid';
@@ -114,5 +115,29 @@ describe('uuid and ulid generator', () => {
 		for (const id of ulid.output.split('\n')) {
 			expect(id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 		}
+	});
+});
+
+describe('json to typescript and schema transform', () => {
+	it('generates exported TypeScript interfaces with optional nulls', () => {
+		const res = transformJsonToTs('{"id":1,"meta":{"note":null},"tags":["a","b"]}', {
+			format: 'ts',
+			exportAll: 'on',
+			optionalNulls: 'on'
+		});
+		expect(res.ok).toBe(true);
+		expect(res.output).toContain('export interface Root');
+		expect(res.output).toContain('export interface RootMeta');
+		expect(res.output).toContain('note?: null | undefined;');
+		expect(res.output).toContain('tags: string[];');
+	});
+
+	it('generates JSON Schema draft 2020-12', () => {
+		const res = transformJsonToTs('{"count":3,"label":"ok","empty":null}', { format: 'schema' });
+		expect(res.ok).toBe(true);
+		const schema = JSON.parse(res.output);
+		expect(schema.$schema).toContain('2020-12');
+		expect(schema.properties.count.type).toBe('integer');
+		expect(schema.required).toEqual(['count', 'label']);
 	});
 });
