@@ -2401,7 +2401,13 @@ const runOn = (pages, index, snippet) =>
 	for (const [slug, action] of [
 		['yaml-formatter', 'Format YAML'],
 		['json-csv', 'Convert'],
-		['toml-converter', 'Convert']
+		['toml-converter', 'Convert'],
+		['base64', 'Convert'],
+		['url-parser', 'Run'],
+		['jwt-decoder', 'Decode JWT'],
+		['hash-generator', 'Compute hash'],
+		['uuid-generator', 'Generate'],
+		['json-to-ts', 'Generate']
 	]) {
 		await page.goto(`${BASE}/${slug}`, { waitUntil: 'networkidle' });
 		await page.getByRole('button', { name: 'Sample' }).click();

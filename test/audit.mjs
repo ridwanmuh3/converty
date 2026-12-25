@@ -482,7 +482,13 @@ const SEO_PATHS = [
 	'yaml-formatter/',
 	'json-yaml/',
 	'json-csv/',
-	'toml-converter/'
+	'toml-converter/',
+	'base64/',
+	'url-parser/',
+	'jwt-decoder/',
+	'hash-generator/',
+	'uuid-generator/',
+	'json-to-ts/'
 ];
 const seenTitles = new Map();
 const seenDescriptions = new Map();

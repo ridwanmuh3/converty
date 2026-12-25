@@ -43,7 +43,7 @@ Implementasi inti bertumpu pada tiga jaminan arsitektur:
 
 | Dimensi                     | Nilai                                                                                              |
 | --------------------------- | -------------------------------------------------------------------------------------------------- |
-| Alat konversi               | 24 alat di kategori audio, gambar, dokumen, penyuntingan halaman PDF, dan data developer           |
+| Alat konversi               | 30 alat di kategori audio, gambar, dokumen, penyuntingan halaman PDF, dan data developer           |
 | Berkas Web Worker           | 7 bundel worker terisolasi (`src/lib/workers/entries/`)                                            |
 | Ketergantungan server       | 0 endpoint API runtime; 100% aset statis _prerendered_                                             |
 | Kebijakan Keamanan          | CSP Ketat (`connect-src 'self'`), tanpa telemetri, tanpa skrip pihak ke-3                          |
