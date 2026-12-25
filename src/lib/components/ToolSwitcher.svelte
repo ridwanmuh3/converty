@@ -47,7 +47,23 @@
 			haystack: [tool.name, tool.shortName, tool.slug, 'developer', ...tool.searchTerms]
 				.join(' ')
 				.toLowerCase()
-		}))
+		})),
+		{
+			slug: 'data-diff',
+			name: 'JSON / YAML Diff',
+			icon: 'code',
+			category: 'developer',
+			tagline: 'Compare two documents semantically, ignoring key order.',
+			haystack: 'diff compare json yaml semantic delta developer'
+		},
+		{
+			slug: 'regex-tester',
+			name: 'Regex Tester',
+			icon: 'code',
+			category: 'developer',
+			tagline: 'Test regexes with match highlights and a ReDoS timeout guard.',
+			haystack: 'regex regexp pattern match capture group redos developer'
+		}
 	];
 
 	function toEntry(tool: ToolDef): Entry {

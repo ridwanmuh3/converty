@@ -2418,6 +2418,17 @@ const runOn = (pages, index, snippet) =>
 		);
 		check(`dev/${slug}: sample converts locally`, true);
 	}
+
+	// Wave 3: semantic diff & regex tester (worker + ReDoS guard).
+	await page.goto(`${BASE}/data-diff`, { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Sample' }).click();
+	await page.getByText(/differences found/i).waitFor({ timeout: 10_000 });
+	check('dev/data-diff: sample compares semantically', true);
+
+	await page.goto(`${BASE}/regex-tester`, { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Sample' }).click();
+	await page.getByText(/4 matches/i).waitFor({ timeout: 10_000 });
+	check('dev/regex-tester: sample matches in worker', true);
 }
 
 check(

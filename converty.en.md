@@ -43,7 +43,7 @@ The core implementation relies on three structural guarantees:
 
 | Dimension                 | Value                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------- |
-| Integrated tools          | 30 tools across audio, image, document, PDF-page editing and developer data formats     |
+| Integrated tools          | 32 tools across audio, image, document, PDF-page editing and developer data formats     |
 | Web Worker entries        | 7 isolated worker bundles (`src/lib/workers/entries/`)                                  |
 | Network dependencies      | 0 runtime API endpoints; 100% static prerendered assets                                 |
 | Security Policy           | Strict CSP (`connect-src 'self'`), zero telemetry, zero 3rd-party scripts               |

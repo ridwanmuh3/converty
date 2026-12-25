@@ -47,12 +47,26 @@
 				icon: 'pdf'
 			}
 		],
-		developer: DEV_TOOLS.map((tool) => ({
-			slug: tool.slug,
-			name: tool.name,
-			tagline: tool.tagline,
-			icon: 'code'
-		}))
+		developer: [
+			...DEV_TOOLS.map((tool) => ({
+				slug: tool.slug,
+				name: tool.name,
+				tagline: tool.tagline,
+				icon: 'code' as IconName
+			})),
+			{
+				slug: 'data-diff',
+				name: 'JSON / YAML Diff',
+				tagline: 'Compare two documents semantically, ignoring key order.',
+				icon: 'code'
+			},
+			{
+				slug: 'regex-tester',
+				name: 'Regex Tester',
+				tagline: 'Test regexes with match highlights and a ReDoS timeout guard.',
+				icon: 'code'
+			}
+		]
 	};
 
 	const groups: {

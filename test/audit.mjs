@@ -488,7 +488,9 @@ const SEO_PATHS = [
 	'jwt-decoder/',
 	'hash-generator/',
 	'uuid-generator/',
-	'json-to-ts/'
+	'json-to-ts/',
+	'data-diff/',
+	'regex-tester/'
 ];
 const seenTitles = new Map();
 const seenDescriptions = new Map();
