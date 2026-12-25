@@ -644,3 +644,175 @@ Recorded with measured costs so the next round starts from facts.
 - **OCR.** Technically unblocked: CSP already permits WASM (`script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self' blob:`) and `assertHasText` (`pdf-text.ts:121-128`) already detects scans. Blockers: a 15–40 MB model lands in the _runtime_ cache, counts against the 50 MB cap, and is evicted oldest-first — evicting other tools' worker chunks — and it is not precached; the only rasteriser is 72/144 dpi (`pdf-to-image.ts:36`) and OCR wants ~300. Own route, English-first, size disclosed before download.
 - **Office widening.** `DOCX→Markdown/HTML` is cheap: `DocModel` (`docx/model.ts`) has zero imports and is already renderer-agnostic (~120-line walk). `CSV↔XLSX` is ~50–70 lines each way and `csv` is already a first-class `FileKind`. `PPTX→PDF` is a new subsystem: a PresentationML parser plus an absolute-position renderer (the flow-based `Block` model cannot express `a:xfrm`), main-thread-bound via `DOMParser`. Roughly 95 donated lines against a new parser and a new renderer.
 - **Media extras.** Video→GIF/still, audio trim, AVIF/ICO/SVG, social presets. ffmpeg-class cores are ~30 MB and contradict §0's cost model.
+
+---
+
+## 14. Round 5 plan — Developer data tools (2026-12-25)
+
+### 14.1 Goal and locked decisions
+
+Extend Converty with a **Developer** category covering structured data formats — JSON, YAML, CSV, and TOML — under the exact same client-only privacy guarantee ("paste secrets, configs, or API payloads without uploading them"). Unlike file-only converters in `TOOLS`, developer data tools are text-first interactive workbenches that still accept drag-and-drop files from the home page's `UniversalDrop`.
+
+| Decision         | Choice                                                                                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wave 1 scope     | 5 data-format routes: `/json-formatter`, `/yaml-formatter`, `/json-yaml`, `/json-csv`, `/toml-converter` (19 → 24 total tools)                        |
+| Page shape       | Hybrid: reusable `<DevWorkbench>` across 5 thin top-level static routes + `developer` category in home catalogue, `ToolSwitcher`, and `UniversalDrop` |
+| Editor           | Lightweight custom monospace `<CodeEditor>` (`<textarea>` + synced line-number gutter + error-line highlight, ~5 KB, zero editor deps)                |
+| Parser libraries | `yaml` (`eemeli/yaml`, YAML 1.2, ~35 KB gz, CSP-safe) + `smol-toml` (TOML 1.0, ~7 KB gz, CSP-safe); JSON and RFC 4180 CSV in pure TS                  |
+| Privacy storage  | Options only in `localStorage` via `options-storage.ts` (`converty:opt:<slug>`); pasted text and dropped files are **never** persisted                |
+| Performance      | Sync transform for payloads `< 100 KB`; lazy `dev-data` Web Worker for `≥ 100 KB` (up to 10 MB text cap) so main thread never hits 200 ms             |
+
+Reversible decisions taken without asking:
+
+- Keep `DEV_TOOLS` in its own manifest module (`src/lib/dev-tools/`) instead of overloading `TOOLS` (`src/lib/tools/index.ts`), following the `pdf-editor` precedent: `TOOLS` drives the `[tool]` batch-queue shell and its manifest invariants, while `DEV_TOOLS` drives the interactive text+file workbench shell without polluting `FileRow`, `queue.svelte.ts`, or `test/perf.mjs`'s `TOOL_DEFS` scan.
+- Use flat top-level routes (`/json-formatter`, `/yaml-formatter`, etc.) rather than `/dev/<slug>` so `scripts/build-sw.mjs:46` (`/^[^/]+\/index\.html$/`) automatically precaches every page for offline PWA use with zero service-worker regex changes and cleaner SEO URLs.
+- Auto-format on paste/handoff with a 150 ms debounce (with an explicit manual **Format / Convert** button for accessibility and large payloads), and discard stale worker replies via monotonic request IDs.
+
+### 14.2 Tool matrix (Wave 1)
+
+| Route             | Name               | Modes / Direction                                                                     | Key Options                                                                                                                            | Honest Limitations (`limitations[]`)                                                                                                                                        |
+| ----------------- | ------------------ | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/json-formatter` | JSON Formatter     | Format, Minify, Validate                                                              | `indent` (`2`/`4`/`tab`), `sortKeys` (`off`/`asc`), `escapeMode` (`none`/`escape`/`unescape`)                                          | Strict RFC 8259 (no comments or trailing commas); integers beyond `±(2^53 - 1)` lose precision under `JSON.parse`.                                                          |
+| `/yaml-formatter` | YAML Formatter     | Format, Validate                                                                      | `indent` (`2`/`4`), `lineWidth` (`80`/`120`/`0`), `quotes` (`auto`/`single`/`double`), `sortKeys`                                      | YAML 1.2 schema (`yes`/`no` stay strings); comments and anchors outside standard formatting may be normalised.                                                              |
+| `/json-yaml`      | JSON ↔ YAML        | Bidirectional (`json-to-yaml` / `yaml-to-json`) + Swap                                | `direction` (+ auto-detect on paste/drop), `indent` (`2`/`4`), `sortKeys`, `multiDoc`                                                  | YAML comments, anchors, aliases, and custom tags do not exist in JSON and are dropped on YAML→JSON (surfaced via notice).                                                   |
+| `/json-csv`       | JSON ↔ CSV         | Bidirectional (`json-to-csv` / `csv-to-json`) + Swap                                  | `direction`, `delimiter` (`,`/`;`/`\t`), `header` (`on`/`off`), `flatten` (`dot`/`off`), `inferTypes` (`on`/`off`), `bom` (`off`/`on`) | JSON→CSV expects an array of objects (single object wrapped with notice); nested arrays serialise as JSON strings; CSV has no native types unless inference is enabled.     |
+| `/toml-converter` | TOML ↔ JSON / YAML | Bidirectional (`toml-to-json`, `toml-to-yaml`, `json-to-toml`, `yaml-to-toml`) + Swap | `from`, `to`, `indent` (`2`/`4`), `sortKeys`                                                                                           | TOML has no `null` value (keys with `null` are omitted on →TOML and reported via notice); TOML root must be a table (object), not a bare array; comments are not preserved. |
+
+### 14.3 Architecture
+
+#### A. Declarative manifest (`src/lib/dev-tools/`)
+
+Mirror the `src/lib/tools/` spine without coupling to the batch-file queue:
+
+```
+src/lib/dev-tools/
+├── types.ts             # DevToolDef, DevTransformInput, DevTransformResult, DiagnosticError
+├── index.ts             # DEV_TOOLS[], getDevTool(slug), validateDevManifest(DEV_TOOLS)
+├── engine.ts            # Main-thread + worker dispatch (sync < 100 KB, worker >= 100 KB)
+├── defs/
+│   ├── json-formatter.ts
+│   ├── yaml-formatter.ts
+│   ├── json-yaml.ts
+│   ├── json-csv.ts
+│   └── toml-converter.ts
+└── transforms/
+    ├── json.ts          # Format, minify, sortKeys, escape/unescape, JSON.parse line:col extractor
+    ├── yaml.ts          # Lazy `yaml` wrapper, YAMLParseError linePos -> DiagnosticError
+    ├── csv.ts           # Pure-TS RFC 4180 parser/serializer, dot-flatten, type inference, row:col errors
+    ├── toml.ts          # Lazy `smol-toml` wrapper, null-stripping with notices[], TomlError line:col
+    └── index.ts         # Dispatcher by DevToolId (shared by main thread and dev-data worker)
+```
+
+- **Structured diagnostics (`DiagnosticError`):** `{ message: string; line?: number; column?: number; snippet?: string }`. Every parser maps its native error shape into one uniform type so `<CodeEditor>` can highlight the exact offending line and show a crisp `Line 14, Col 9` badge.
+- **No silent drops (`notices[]`):** Reuses the existing `NoticeList.svelte` contract (`ConvertMeta.notices`) whenever a cross-format transform must coerce or omit data (e.g., `null` keys stripped in JSON→TOML, YAML comments dropped in YAML→JSON, nested arrays stringified in JSON→CSV).
+- **Build-time invariant validation:** `validateDevManifest(DEV_TOOLS)` checks unique slugs (and zero collision with `TOOLS` or `pdf-editor`), non-empty `limitations[]`, valid select option defaults, and non-empty sample input.
+
+#### B. Shared workbench UI (`src/lib/components/dev/`)
+
+```
+src/lib/components/dev/
+├── CodeEditor.svelte    # Monospace textarea + synced line-number gutter + error line highlight
+├── DevWorkbench.svelte  # Split-pane desktop / stacked mobile workbench, toolbar, options, notices, stats
+└── DevStatsBar.svelte   # Input -> output bytes, delta %, line count, valid/error badge
+```
+
+- **Layout:** Two-pane split on desktop (`lg:grid-cols-2`, 50/50 with Swap button centered in the toolbar), stacked input → action bar → output on mobile (`375 px` viewport, zero horizontal overflow).
+- **Controls (all `≥ 44 px` touch targets):** Format/Convert, Minify (JSON), Swap (bidirectional tools), Copy output (`navigator.clipboard.writeText` with polite `aria-live` confirmation), Download output (`downloadBlob`), Load file (`.json`/`.yaml`/`.yml`/`.csv`/`.toml` file picker + drag-and-drop directly onto the input pane), Sample (1-click realistic fixture), Clear.
+- **Options persistence:** Uses existing `loadStoredOptions` / `saveStoredOptions` / `resetStoredOptions` (`src/lib/core/options-storage.ts`) with a "Reset options" link. Never stores input/output text.
+- **Handoff & intake:** On mount, `DevWorkbench` calls `consumePendingHandoff()` (`src/lib/core/handoff.svelte.ts`) and `registerIntake()` (`src/lib/core/intake.svelte.ts`). When a file arrives from `UniversalDrop` or global drag-and-drop, it reads UTF-8 text (enforcing a 10 MB text cap, refusing binary/NUL bytes with a clear `FailureCard`), applies `preselectedOptions`, and runs immediately.
+- **Accessibility & contrast:** Proper `<label>` on both editors, keyboard shortcut `Ctrl/Cmd + Enter` to run, `aria-invalid` + `aria-describedby` linked to the diagnostic banner, WCAG AA contrast across light (`#ffffff`) and dark (`#0a0a0a` / `#1a1a1a`) themes including gutter numbers and error-line tint.
+
+#### C. Thin static routes (`src/routes/<slug>/+page.svelte`)
+
+Five ~25-line static pages (`/json-formatter`, `/yaml-formatter`, `/json-yaml`, `/json-csv`, `/toml-converter`), each setting unique `<title>`, `<meta name="description">`, `<link rel="canonical">`, Open Graph tags (matching `test/audit.mjs:446-515`), and rendering `<DevWorkbench tool={...} />`. Each inherits `prerender = true` from `src/routes/+layout.ts`.
+
+#### D. Category, navigation, and UniversalDrop integration
+
+1. **Category & icon:** Extend `ToolCategory` (`src/lib/tools/types.ts:5`) with `'developer'`, `IconName` (`src/lib/components/icon-names.ts`) and `Icon.svelte` with `'code'` (brackets icon) and `'copy'` / `'swap'`.
+2. **Home catalogue (`src/routes/+page.svelte:38-80`):** Add the `Developer` group (`label: 'Developer'`, `blurb: 'JSON, YAML, CSV and TOML'`) populated from `DEV_TOOLS` via `extraPages.developer`, and update hero/UniversalDrop helper copy (`UniversalDrop.svelte:130`) to include `JSON, YAML, TOML`.
+3. **Tool switcher (`src/lib/components/ToolSwitcher.svelte:19-41`):** Add `'developer'` to `CATEGORY_ORDER` and `CATEGORY_LABEL`, and map `DEV_TOOLS` into `EXTRA_ENTRIES` with searchable haystacks (`json`, `yaml`, `yml`, `toml`, `csv`, `format`, `minify`, `validate`, `prettify`, `convert`).
+4. **File detection (`src/lib/core/validate.ts:5-70`):** Add `'json' | 'yaml' | 'toml'` to `FileKind` and `KIND_LABEL` using the same text-only check as `csv` (`!bytes.includes(0)` on the initial slice) for `.json`, `.yaml`/`.yml`, and `.toml`.
+5. **UniversalDrop routing (`src/lib/core/route-files.ts` & `src/lib/tools/graph.ts`):**
+   - Extend `OutputChoice` / `analyzeDrop()` so text data files resolve choices from `DEV_TOOLS` alongside `TOOLS`:
+     - `.json` → Format JSON (`/json-formatter`), Convert to YAML (`/json-yaml`), Convert to CSV (`/json-csv`), Convert to TOML (`/toml-converter`).
+     - `.yaml` / `.yml` → Format YAML (`/yaml-formatter`), Convert to JSON (`/json-yaml`), Convert to TOML (`/toml-converter`).
+     - `.toml` → Convert to JSON / YAML (`/toml-converter`).
+     - `.csv` → Convert to PDF (`/excel-to-pdf`) + Convert to JSON (`/json-csv`). (Does **not** touch `.xlsx` — `test/e2e.mjs:645` stays single-choice → `/excel-to-pdf`.)
+   - `OutputChooser.svelte` stays unchanged: each choice navigates via `openInTool()` with `preselectedOptions` (e.g. `{ direction: 'yaml-to-json' }`).
+
+#### E. Worker offloading & bundle budget
+
+- New worker entry `src/lib/workers/entries/dev-data.worker.ts` + thin client `src/lib/workers/dev-data.ts` (following the bespoke `mp3-encode.ts` / `docx-render.ts` pattern for text payloads instead of byte-oriented `File` conversion).
+- **Threshold:** Payloads `< 100 KB` run synchronously (sub-5 ms, no worker startup latency); payloads `≥ 100 KB` run in `dev-data.worker.ts` with request-ID cancellation and main-thread fallback recorded via `window.__workerFallbacks`.
+- **Bundle & CSP check:**
+  - `yaml` and `smol-toml` are imported lazily inside `transforms/yaml.ts` and `transforms/toml.ts` only — `/json-formatter` and `/json-csv` load **0 KB** of third-party parsers, and `/` / `/pdf-to-word/` load **0 KB** of dev-tool code.
+  - Both `yaml` and `smol-toml` use pure JS with zero `eval` / `new Function` / WASM, remaining 100% compatible with `script-src 'self' 'wasm-unsafe-eval'`.
+  - Every new route stays well under the `≤ 500 KB` transferred and `≤ 350 KB` script vitals gates (`test/audit.mjs:578-579`).
+
+### 14.4 Implementation phases
+
+1. **Phase 5A — Pure transforms + unit suite:** Add `yaml` and `smol-toml` dependencies; implement `src/lib/dev-tools/transforms/{json,yaml,csv,toml,index}.ts` and `src/lib/dev-tools/{types,index,defs/*}.ts`; add Vitest unit tests in `test/unit/dev-*.test.ts` covering round-trips, edge cases (quoting, BOM, dot-flattening, multi-doc YAML, `null` → TOML notices, large ints, malformed line:col errors) and manifest invariants.
+2. **Phase 5B — Worker + editor components:** Build `src/lib/workers/entries/dev-data.worker.ts`, `src/lib/workers/dev-data.ts`, `src/lib/dev-tools/engine.ts`, and `src/lib/components/dev/{CodeEditor,DevWorkbench,DevStatsBar}.svelte`; add icons (`code`, `copy`, `swap`) to `icon-names.ts` and `Icon.svelte`.
+3. **Phase 5C — Routes + shell integration:** Create the 5 static route pages; wire `developer` category into `src/routes/+page.svelte` and `ToolSwitcher.svelte`; add `'json' | 'yaml' | 'toml'` to `src/lib/core/validate.ts` and wire `DEV_TOOLS` choices into `src/lib/core/route-files.ts`.
+4. **Phase 5D — Fixtures, audits, e2e, perf, and copy sync:** Add fixtures (`test/fixtures/sample.json`, `sample.yaml`, `sample.toml`, `large.json` ~500 KB for worker/long-task testing); update `test/audit.mjs`, `test/e2e.mjs`, `test/perf.mjs`, and copy counts.
+
+### 14.5 Registration & coupling checklist
+
+Every known touchpoint verified in this repo:
+
+1. `package.json` — add `yaml` and `smol-toml` to `dependencies`.
+2. `src/lib/tools/types.ts:4-5` — add `'developer'` to `ToolCategory` (and `'code'` to `ToolIcon` if shared).
+3. `src/lib/components/icon-names.ts` & `src/lib/components/Icon.svelte` — add `'code'`, `'copy'`, `'swap'`.
+4. `src/lib/core/validate.ts:5-19, 64-83` — add `'json' | 'yaml' | 'toml'` to `FileKind`, `detectKind`, and `KIND_LABEL`.
+5. `src/lib/core/route-files.ts:26-42, 85-106` — add `KIND_LABEL` entries and merge `DEV_TOOLS` choices into `analyzeDrop()`.
+6. `src/routes/+page.svelte:38-80` — add `Developer` catalogue group (`extraPages.developer`).
+7. `src/lib/components/ToolSwitcher.svelte:19-41` — add `'developer'` to `CATEGORY_ORDER` / `CATEGORY_LABEL` and append `DEV_TOOLS` to `EXTRA_ENTRIES`.
+8. `src/lib/components/UniversalDrop.svelte:130` — mention `JSON, YAML, TOML` in supported formats line.
+9. `test/audit.mjs`:
+   - Add a mobile + desktop workbench audit block (mirroring `pdf-editor` at `:344-409`) verifying single `h1`, upload guarantee copy, `≥ 44 px` touch targets, zero horizontal overflow, and light+dark AA contrast on `/json-formatter/` and `/json-yaml/`.
+   - Add all 5 routes (`json-formatter/`, `yaml-formatter/`, `json-yaml/`, `json-csv/`, `toml-converter/`) to `SEO_PATHS` (`:415-437`) — `seenTitles.size === SEO_PATHS.length` scales automatically from 20 → 25.
+   - Add `vitalsCheck('json-yaml', '/json-yaml/')` alongside `home` and `pdf-to-word` (`:583-584`).
+10. `test/e2e.mjs`:
+    - Update `ToolSwitcher` category order assertion at `:2044` from `'Audio,Images,Documents'` to `'Audio,Images,Documents,Developer'`.
+    - Add e2e blocks for all 5 dev routes (paste, format/convert, error line:col, swap, copy/download, file drop via `UniversalDrop`, worker offload on 500 KB JSON, and zero network requests).
+    - Verify `:645` (`data.xlsx` → `/excel-to-pdf`) remains untouched.
+11. `test/perf.mjs` — add rows for dev workbench routes (timed via 500 KB payload transform or `skip` reason if non-batch, keeping zero silent holes) and re-baseline `test/perf-baseline.json`.
+12. Copy quoting tool counts: `README.md`, `converty.en.md`, `converty.id.md`, `static/manifest.json`.
+13. `scripts/build-sw.mjs:46` — top-level `build/<slug>/index.html` routes are precached automatically; verify in `npm run build` output (`shell entries` +5).
+
+### 14.6 Verification
+
+```bash
+npm run check                    # svelte-check + TypeScript
+npm run lint && npm run format:check
+npm run test:unit                # vitest: json, yaml, csv, toml transforms + validate + graph
+npm run build                    # static prerender + SW shell count (+5 routes)
+npm run fixtures                 # generates sample.json, sample.yaml, sample.toml, large.json
+npm run test:e2e                 # all existing + 5 dev routes + UniversalDrop + privacy gate
+npm run test:design              # 25 SEO_PATHS, mobile/desktop workbench AA contrast, vitals <= 500/350 KB
+npm run test:perf -- --update    # record baseline, then re-run without --update
+```
+
+New assertions this round:
+
+| Check                                                            | Asserts                                                                            |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `unit/dev-json: format, minify, sortKeys, exact line:col`        | RFC 8259 formatting + structured `DiagnosticError` line/column on broken JSON      |
+| `unit/dev-yaml: YAML 1.2 format, multi-doc, line:col`            | `yes`/`no` stay strings; invalid indentation reports exact line and column         |
+| `unit/dev-csv: RFC 4180 quotes, flatten, type inference`         | Embedded commas/newlines/quotes round-trip cleanly; dot-flattening & BOM work      |
+| `unit/dev-toml: round-trip + null key notice`                    | TOML 1.0 valid output; `null` keys omitted with explicit notice (never silent)     |
+| `unit/validate: json/yaml/toml reject binary NUL bytes`          | Spoofed binary renamed to `.json`/`.yaml`/`.toml` returns `'unknown'`              |
+| `e2e/universal: .json and .yaml open OutputChooser -> workbench` | Dropping `sample.yaml` routes with preselected direction and loads file into pane  |
+| `e2e/dev: invalid syntax shows error line highlight`             | Broken JSON/YAML displays `Line N, Col M` banner and highlights the offending line |
+| `e2e/dev: 500 KB JSON runs in dev-data worker`                   | Zero long tasks `>= 200 ms`, `window.__workerFallbacks === 0`                      |
+| `e2e/privacy: dev tools send zero requests & persist no text`    | Network gate + `localStorage` contains only `converty:opt:*`, never pasted content |
+| `audit/dev: mobile + dark AA contrast & 44 px targets`           | Passes `contrastIssues()` in light/dark and touch-target check at 375 px           |
+
+### 14.7 Deferred — Wave 2 dev tools (documented, not built)
+
+Natural follow-ups that reuse the exact same `<DevWorkbench>` and `DEV_TOOLS` manifest with zero new infrastructure:
+
+- **Encoding & Web primitives:** Base64 Encoder/Decoder (text + file-to-data-URL), URL / Query String Parser, JWT Decoder (header/payload inspection with explicit "signature not verified offline" honesty notice).
+- **Hashing & Identifiers:** SHA-256 / SHA-512 / HMAC via native Web Crypto API (`crypto.subtle`, zero deps), UUID v4/v7 & ULID generator.
+- **Diff & Regex:** Side-by-side JSON/YAML semantic diff (ignoring key order), Regex tester with match highlighting (must guard against ReDoS by running inside a cancellable worker with timeout).
+- **JSON Schema / Typegen:** JSON → TypeScript interface / JSON Schema generator (pure TS, ~150 lines).
