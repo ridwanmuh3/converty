@@ -1,4 +1,5 @@
 import { TOOLS } from '#lib/tools';
+import type { Fidelity } from '#lib/core/types';
 import base64Tool from './defs/base64';
 import hashGenerator from './defs/hash-generator';
 import jsonCsv from './defs/json-csv';
@@ -24,6 +25,39 @@ export const DEV_TOOLS: DevToolDef[] = [
 	hashGenerator,
 	uuidGenerator,
 	jsonToTs
+];
+
+export interface DevExtraPage {
+	slug: string;
+	name: string;
+	tagline: string;
+	fidelity: Fidelity;
+	fidelityTitle: string;
+	searchTerms: string[];
+}
+
+/**
+ * Developer pages that have a bespoke workbench rather than a `DEV_TOOLS`
+ * transform manifest (data diff, regex tester). Shared by the home catalogue
+ * and the tool switcher so the two listings cannot drift apart.
+ */
+export const DEV_EXTRA_PAGES: DevExtraPage[] = [
+	{
+		slug: 'data-diff',
+		name: 'JSON / YAML Diff',
+		tagline: 'Compare two documents semantically, ignoring key order.',
+		fidelity: 'good',
+		fidelityTitle: 'Key-order agnostic',
+		searchTerms: ['diff', 'compare', 'json', 'yaml', 'semantic', 'delta', 'developer']
+	},
+	{
+		slug: 'regex-tester',
+		name: 'Regex Tester',
+		tagline: 'Test regexes with match highlights and a ReDoS timeout guard.',
+		fidelity: 'good',
+		fidelityTitle: 'ReDoS-safe worker',
+		searchTerms: ['regex', 'regexp', 'pattern', 'match', 'capture group', 'redos', 'developer']
+	}
 ];
 
 export function validateDevManifest(tools: DevToolDef[]): void {

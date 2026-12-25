@@ -1,7 +1,7 @@
 {
-	"name": "Converty — local file converter",
+	"name": "Converty — local file converter & developer tools",
 	"short_name": "Converty",
-	"description": "Convert audio, PDF, Word, Excel, images, JSON, YAML, CSV and TOML in your browser. No uploads, no account.",
+	"description": "Convert audio, PDF, Word, Excel and images, or format JSON, YAML, CSV and TOML and run developer tools in your browser. No uploads, no account.",
 	"start_url": "./",
 	"scope": "./",
 	"id": "./",

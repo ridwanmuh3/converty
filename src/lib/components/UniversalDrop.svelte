@@ -123,13 +123,18 @@
 			</span>
 
 			<p class="t-subtitle mt-1 text-ink font-semibold">
-				{analyzing ? 'Checking files…' : dragging ? 'Drop to convert' : 'Drop any file here'}
+				{analyzing
+					? 'Checking files…'
+					: dragging
+						? 'Drop to convert or format'
+						: 'Drop any file here'}
 			</p>
 			<p class="t-body-md text-body">
 				or <span class="font-semibold text-primary-text">click to browse</span>
 			</p>
 			<p class="t-body-sm mt-1 text-mute">
-				Images, PDFs, Word, Excel, Audio, Videos, JSON, YAML, TOML &middot; Local in your browser
+				Images, PDFs, Word, Excel, Audio, Videos, JSON, YAML, CSV, TOML &middot; Local in your
+				browser
 			</p>
 			<p class="t-caption mt-2 text-mute">
 				Up to {LIMITS.maxFileBytes / 1024 / 1024} MB per file. Nothing leaves this device.

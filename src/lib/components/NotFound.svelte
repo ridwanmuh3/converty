@@ -6,7 +6,7 @@
 
 	let {
 		status = 404,
-		message = 'That page does not exist. Pick a converter below and your files stay on your device.'
+		message = 'That page does not exist. Pick a tool below and your files stay on your device.'
 	}: { status?: number; message?: string } = $props();
 </script>
 
@@ -24,7 +24,7 @@
 
 	<div class="mt-6 flex flex-wrap gap-3">
 		<a href={resolve('/')} class="btn btn-primary">
-			Choose a converter
+			Browse tools
 			<Icon name="arrow-right" size={18} />
 		</a>
 		<a href={resolve('/#faq')} class="btn btn-secondary">Read the FAQ</a>

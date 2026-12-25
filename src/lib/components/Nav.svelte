@@ -28,7 +28,7 @@
 		<div class="flex items-center gap-1">
 			<ToolSwitcher />
 			<div class="hidden md:block">
-				<a href={resolve('/#tools')} class="btn btn-secondary btn-sm">Start converting</a>
+				<a href={resolve('/#tools')} class="btn btn-secondary btn-sm">Browse tools</a>
 			</div>
 			<ThemeToggle />
 		</div>

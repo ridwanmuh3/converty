@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { tick } from 'svelte';
 	import { TOOLS, type ToolCategory, type ToolDef } from '#lib/tools';
-	import { DEV_TOOLS } from '#lib/dev-tools';
+	import { DEV_EXTRA_PAGES, DEV_TOOLS } from '#lib/dev-tools';
 	import type { IconName } from './icon-names';
 	import Icon from './Icon.svelte';
 
@@ -48,22 +48,14 @@
 				.join(' ')
 				.toLowerCase()
 		})),
-		{
-			slug: 'data-diff',
-			name: 'JSON / YAML Diff',
-			icon: 'code',
-			category: 'developer',
-			tagline: 'Compare two documents semantically, ignoring key order.',
-			haystack: 'diff compare json yaml semantic delta developer'
-		},
-		{
-			slug: 'regex-tester',
-			name: 'Regex Tester',
-			icon: 'code',
-			category: 'developer',
-			tagline: 'Test regexes with match highlights and a ReDoS timeout guard.',
-			haystack: 'regex regexp pattern match capture group redos developer'
-		}
+		...DEV_EXTRA_PAGES.map((tool) => ({
+			slug: tool.slug,
+			name: tool.name,
+			icon: 'code' as IconName,
+			category: 'developer' as ToolCategory,
+			tagline: tool.tagline,
+			haystack: [tool.name, tool.slug, 'developer', ...tool.searchTerms].join(' ').toLowerCase()
+		}))
 	];
 
 	function toEntry(tool: ToolDef): Entry {

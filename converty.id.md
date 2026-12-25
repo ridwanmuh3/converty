@@ -2,7 +2,7 @@
 
 13 Des 2026[Lihat proyek](https://github.com/ridwanmuh3/converty)
 
-Sembilan belas alat berkas yang berjalan 100% di dalam peramban: tanpa unggah ke server, tanpa akun, terisolasi dalam Web Worker, penegakan Content Security Policy yang ketat, dan dukungan PWA offline penuh.
+Tiga puluh dua perkakas peramban (konverter berkas dan utilitas developer) yang berjalan 100% di dalam peramban: tanpa unggah ke server, tanpa akun, terisolasi dalam Web Worker, penegakan Content Security Policy yang ketat, dan dukungan PWA offline penuh.
 
 **Tipe**
 : Proyek
@@ -13,7 +13,7 @@ Sembilan belas alat berkas yang berjalan 100% di dalam peramban: tanpa unggah ke
 **Teknologi**
 : SvelteKit 3 · Svelte 5 · TypeScript · Tailwind CSS 4 · Web Workers · WebCodecs · pdf.js · pdf-lib
 
-> Sembilan belas alat berkas yang berjalan 100% di dalam peramban: tanpa unggah ke server, tanpa akun, terisolasi dalam Web Worker, penegakan Content Security Policy yang ketat, dan dukungan PWA offline penuh.
+> Tiga puluh dua perkakas peramban (konverter berkas dan utilitas developer) yang berjalan 100% di dalam peramban: tanpa unggah ke server, tanpa akun, terisolasi dalam Web Worker, penegakan Content Security Policy yang ketat, dan dukungan PWA offline penuh.
 
 |                |                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |

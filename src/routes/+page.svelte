@@ -11,8 +11,9 @@
 	import { registerIntake } from '#lib/core/intake.svelte';
 	import { LIMITS } from '#lib/core/limits';
 	import { SITE_ORIGIN } from '#lib/core/site';
+	import type { Fidelity } from '#lib/core/types';
 	import { popularTools, TOOLS, type ToolCategory, type ToolDef } from '#lib/tools';
-	import { DEV_TOOLS } from '#lib/dev-tools';
+	import { DEV_EXTRA_PAGES, DEV_TOOLS } from '#lib/dev-tools';
 
 	/** The drop zone owns detection; the page only needs to hand it files. */
 	type UniversalDropApi = { handleFiles: (files: File[]) => Promise<void> };
@@ -29,7 +30,37 @@
 	});
 
 	/** A catalogue card that is a static page rather than a `TOOLS` entry. */
-	type ExtraPage = { slug: string; name: string; tagline: string; icon: IconName };
+	type ExtraPage = {
+		slug: string;
+		name: string;
+		tagline: string;
+		icon: IconName;
+		fidelity: Fidelity;
+		fidelityTitle: string;
+		actionLabel: string;
+	};
+
+	/** Developer pages with bespoke workbenches (outside the DEV_TOOLS manifest). */
+	const devPages: ExtraPage[] = [
+		...DEV_TOOLS.map((tool) => ({
+			slug: tool.slug,
+			name: tool.name,
+			tagline: tool.tagline,
+			icon: 'code' as IconName,
+			fidelity: tool.fidelity,
+			fidelityTitle: tool.fidelityTitle,
+			actionLabel: 'Open tool'
+		})),
+		...DEV_EXTRA_PAGES.map((tool) => ({
+			slug: tool.slug,
+			name: tool.name,
+			tagline: tool.tagline,
+			icon: 'code' as IconName,
+			fidelity: tool.fidelity,
+			fidelityTitle: tool.fidelityTitle,
+			actionLabel: 'Open tool'
+		}))
+	];
 
 	/**
 	 * The page editor is deliberately not a manifest tool: `TOOLS` drives the batch
@@ -44,30 +75,25 @@
 				slug: 'pdf-editor',
 				name: 'PDF page editor',
 				tagline: 'Drag, rotate, duplicate and delete pages, then save one PDF.',
-				icon: 'pdf'
+				icon: 'pdf',
+				fidelity: 'good',
+				fidelityTitle: 'Pages copied',
+				actionLabel: 'Open editor'
 			}
 		],
-		developer: [
-			...DEV_TOOLS.map((tool) => ({
-				slug: tool.slug,
-				name: tool.name,
-				tagline: tool.tagline,
-				icon: 'code' as IconName
-			})),
-			{
-				slug: 'data-diff',
-				name: 'JSON / YAML Diff',
-				tagline: 'Compare two documents semantically, ignoring key order.',
-				icon: 'code'
-			},
-			{
-				slug: 'regex-tester',
-				name: 'Regex Tester',
-				tagline: 'Test regexes with match highlights and a ReDoS timeout guard.',
-				icon: 'code'
-			}
-		]
+		developer: devPages
 	};
+
+	/** Short, scannable shortcuts into the most-used developer workbenches. */
+	const devQuickPicks: { slug: string; label: string }[] = [
+		{ slug: 'json-formatter', label: 'JSON Formatter' },
+		{ slug: 'json-yaml', label: 'JSON ↔ YAML' },
+		{ slug: 'json-csv', label: 'JSON ↔ CSV' },
+		{ slug: 'base64', label: 'Base64' },
+		{ slug: 'jwt-decoder', label: 'JWT Decoder' },
+		{ slug: 'hash-generator', label: 'Hash & HMAC' },
+		{ slug: 'regex-tester', label: 'Regex Tester' }
+	];
 
 	const groups: {
 		id: ToolCategory;
@@ -100,7 +126,7 @@
 		{
 			id: 'developer',
 			label: 'Developer',
-			blurb: 'JSON, YAML, CSV and TOML',
+			blurb: 'JSON, YAML, CSV, TOML, encoding and web utilities',
 			tools: [],
 			extra: extraPages.developer
 		}
@@ -111,18 +137,18 @@
 	const steps: { icon: IconName; title: string; body: string }[] = [
 		{
 			icon: 'spark',
-			title: 'Pick a converter',
-			body: 'Convert audio, images, Word, Excel, and PDF.'
+			title: 'Pick a tool',
+			body: 'Convert audio, images, Word, Excel and PDF — or format JSON, YAML, CSV and TOML.'
 		},
 		{
 			icon: 'upload',
-			title: 'Add files',
-			body: 'Files load straight into this tab. Nothing is sent anywhere.'
+			title: 'Drop files or paste text',
+			body: 'Files stay in this tab and developer tools run on what you type. Nothing is sent anywhere.'
 		},
 		{
 			icon: 'download',
-			title: 'Convert and download',
-			body: 'Each file on its own, or the whole batch in one ZIP.'
+			title: 'Run, then copy or download',
+			body: 'Save converted files as a batch or one by one, copy dev output, or chain a result into the next tool.'
 		}
 	];
 
@@ -130,17 +156,17 @@
 		{
 			icon: 'shield',
 			title: 'No upload, by construction',
-			body: 'There is no server endpoint that accepts a file. The conversion runs on your own CPU.'
+			body: 'There is no server endpoint that accepts a file. Converters and developer tools run on your own CPU.'
 		},
 		{
 			icon: 'lock',
 			title: 'No account, no email',
-			body: 'Open the page and convert. No sign-up, no tracking cookie. Your theme and per-tool options are kept in this browser’s local storage; files never are.'
+			body: 'Open the page and work. No sign-up, no tracking cookie. Your theme and per-tool options are kept in this browser’s local storage; files and pasted text never are.'
 		},
 		{
 			icon: 'spark',
-			title: 'Conversion runs in this tab',
-			body: 'Files are processed in your browser. Keep the tab open until conversion finishes.'
+			title: 'Everything runs in this tab',
+			body: 'Files and text are processed in your browser. Keep the tab open until a job finishes.'
 		},
 		{
 			icon: 'file',
@@ -158,7 +184,11 @@
 	const faqs: { q: string; a: string }[] = [
 		{
 			q: 'Are my files uploaded?',
-			a: 'No. This site is a set of static files. When you pick a file, the browser reads it locally and the conversion happens in the tab. Open DevTools → Network while converting: the only requests are for the page’s own scripts, fonts and worker files.'
+			a: 'No. This site is a set of static files. When you pick a file or paste text into a developer tool, the browser processes it locally in the tab. Open DevTools → Network while converting or formatting: the only requests are for the page’s own scripts, fonts and worker files.'
+		},
+		{
+			q: 'What developer tools are available?',
+			a: 'Thirteen local tools: JSON Formatter, YAML Formatter, JSON ↔ YAML, JSON ↔ CSV, TOML ↔ JSON / YAML, Base64, URL & Query String Parser, JWT Decoder, Hash & HMAC Generator, UUID & ULID Generator, JSON → TypeScript & Schema, JSON / YAML Diff and Regex Tester. They run in the same tab and never send your data.'
 		},
 		{
 			q: 'Why isn’t PDF → Word perfect?',
@@ -170,7 +200,7 @@
 		},
 		{
 			q: 'Is it actually free?',
-			a: 'Yes. No account, no watermark, no “upgrade to download”. There are no ads and no trackers on the converter pages either.'
+			a: 'Yes. No account, no watermark, no “upgrade to download”. There are no ads and no trackers on the tool pages either.'
 		},
 		{
 			q: 'What about .doc and .xls files?',
@@ -184,21 +214,21 @@
 </script>
 
 <svelte:head>
-	<title>Converty — convert audio, PDF, Word, Excel and images in your browser</title>
+	<title>Converty — file converters and developer tools in your browser</title>
 	<meta
 		name="description"
-		content="Convert MP3, WAV, MPEG audio, PDF, Word, Excel and images in your browser. No uploads, no account, nothing to install."
+		content="Convert audio, PDF, Word, Excel and images — and format JSON, YAML, CSV and TOML, decode JWTs and hash text — in your browser. No uploads, no account."
 	/>
 	<link rel="canonical" href={canonicalUrl} />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Converty" />
 	<meta
 		property="og:title"
-		content="Converty — convert audio, PDF, Word, Excel and images in your browser"
+		content="Converty — file converters and developer tools in your browser"
 	/>
 	<meta
 		property="og:description"
-		content="Convert MP3, WAV, MPEG audio, PDF, Word, Excel and images in your browser. No uploads, no account, nothing to install."
+		content="Convert audio, PDF, Word, Excel and images — and format JSON, YAML, CSV and TOML, decode JWTs and hash text — in your browser. No uploads, no account."
 	/>
 	<meta property="og:url" content={canonicalUrl} />
 	<meta name="twitter:card" content="summary" />
@@ -216,16 +246,18 @@
 						100% in your browser
 					</span>
 
-					<h1 class="t-display-xl mt-5 text-ink">Convert files without uploading them.</h1>
+					<h1 class="t-display-xl mt-5 text-ink">
+						Convert files and run dev tools without uploading.
+					</h1>
 
 					<p class="t-body-lg mt-4 max-w-[580px] text-body">
-						Convert audio, PDF, Word, Excel and images in this tab. Files are not uploaded for
-						conversion.
+						Convert audio, PDF, Word, Excel and images, or format JSON, YAML, CSV and TOML and run
+						local developer utilities — all in this tab. Nothing is uploaded.
 					</p>
 
 					<div class="mt-8 flex flex-wrap gap-3">
 						<a href="#tools" class="btn btn-primary">
-							Choose a converter
+							Browse tools
 							<Icon name="arrow-right" size={18} />
 						</a>
 						<a href="#how" class="btn btn-secondary">See how it works</a>
@@ -247,21 +279,39 @@
 				</div>
 			</div>
 
-			<!-- Popular conversions quick strip -->
-			<div class="mt-12 pt-8 border-t border-line/60">
-				<p class="t-caption uppercase font-semibold tracking-wider text-mute mb-3">
-					Popular conversions
-				</p>
-				<div class="flex flex-wrap gap-2">
-					{#each popular as tool}
-						<a
-							href={`${resolve('/')}${tool.slug}`}
-							class="btn btn-secondary btn-sm flex items-center gap-2"
-						>
-							<Icon name={tool.icon} size={16} />
-							<span>{tool.name}</span>
-						</a>
-					{/each}
+			<!-- Popular conversions and developer quick picks -->
+			<div class="mt-12 grid gap-6 border-t border-line/60 pt-8 md:grid-cols-2">
+				<div>
+					<p class="t-caption uppercase font-semibold tracking-wider text-mute mb-3">
+						Popular conversions
+					</p>
+					<div class="flex flex-wrap gap-2">
+						{#each popular as tool}
+							<a
+								href={`${resolve('/')}${tool.slug}`}
+								class="btn btn-secondary btn-sm flex items-center gap-2"
+							>
+								<Icon name={tool.icon} size={16} />
+								<span>{tool.name}</span>
+							</a>
+						{/each}
+					</div>
+				</div>
+				<div>
+					<p class="t-caption uppercase font-semibold tracking-wider text-mute mb-3">
+						Developer quick picks
+					</p>
+					<div class="flex flex-wrap gap-2">
+						{#each devQuickPicks as pick}
+							<a
+								href={`${resolve('/')}${pick.slug}`}
+								class="btn btn-secondary btn-sm flex items-center gap-2"
+							>
+								<Icon name="code" size={16} />
+								<span>{pick.label}</span>
+							</a>
+						{/each}
+					</div>
 				</div>
 			</div>
 		</div>
@@ -272,9 +322,9 @@
 		class="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-16 md:px-6 md:py-24 lg:px-8"
 	>
 		<div class="max-w-[620px]">
-			<h2 class="t-display-lg text-ink">Pick a converter</h2>
+			<h2 class="t-display-lg text-ink">Pick a tool</h2>
 			<p class="t-body-lg mt-2 text-body">
-				Each tool lists supported formats and known limits before conversion.
+				Converters and developer tools each list supported formats and known limits before running.
 			</p>
 		</div>
 
@@ -330,10 +380,7 @@
 											>
 												<Icon name={page.icon} size={21} />
 											</span>
-											<FidelityBadge
-												fidelity="good"
-												label={page.icon === 'code' ? 'Local text' : 'Pages copied'}
-											/>
+											<FidelityBadge fidelity={page.fidelity} label={page.fidelityTitle} />
 										</div>
 
 										<div>
@@ -344,7 +391,7 @@
 										<span
 											class="t-body-sm mt-auto inline-flex items-center gap-1 font-semibold text-ink"
 										>
-											Open editor
+											{page.actionLabel}
 											<Icon name="arrow-right" size={16} />
 										</span>
 									</a>
@@ -388,17 +435,17 @@
 			<div class="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
 				<div>
 					<span class="badge badge-neutral">Privacy by architecture</span>
-					<h2 class="t-display-lg mt-4 text-ink">Files stay in this tab during conversion.</h2>
+					<h2 class="t-display-lg mt-4 text-ink">Files and text never leave this tab.</h2>
 					<p class="t-body-lg mt-3 max-w-[480px] text-body">
-						Conversion runs in your browser. The page may load its own scripts, but file contents
-						are not sent to a conversion server.
+						Converters and developer tools run in your browser. The page may load its own scripts,
+						but your files and pasted text are never sent to a server.
 					</p>
 
 					<div class="card mt-6 p-5">
 						<p class="t-body-sm font-semibold text-ink">Check it yourself</p>
 						<p class="t-body-sm mt-1 text-body">
-							Open DevTools → Network, then convert a file. No request carries your document — only
-							the page’s own scripts, fonts and worker files load.
+							Open DevTools → Network, then convert a file or run a dev tool. No request carries
+							your document or text — only the page’s own scripts, fonts and worker files load.
 						</p>
 					</div>
 				</div>

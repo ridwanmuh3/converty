@@ -1,6 +1,6 @@
 # Converty
 
-Nineteen tools that run entirely in the browser. No upload endpoint, no accounts, no ads. Installable, and the tools you open keep working offline.
+Thirty-two tools that run entirely in the browser — 19 file converters plus 13 developer utilities. No upload endpoint, no accounts, no ads. Installable, and the tools you open keep working offline.
 
 | Tool                                              | Route                | Fidelity                            |
 | ------------------------------------------------- | -------------------- | ----------------------------------- |
@@ -23,6 +23,24 @@ Nineteen tools that run entirely in the browser. No upload endpoint, no accounts
 | Word → PDF                                        | `/word-to-pdf`       | Good, not identical                 |
 | Excel → PDF                                       | `/excel-to-pdf`      | Good for tables                     |
 | PDF → Word                                        | `/pdf-to-word`       | Text first, layout second           |
+
+### Developer tools
+
+| Tool                       | Route             | Fidelity                  |
+| -------------------------- | ----------------- | ------------------------- |
+| JSON Formatter             | `/json-formatter` | Strict RFC 8259           |
+| YAML Formatter             | `/yaml-formatter` | YAML 1.2 schema           |
+| JSON ↔ YAML                | `/json-yaml`      | Structure preserved       |
+| JSON ↔ CSV                 | `/json-csv`       | Flat-table model          |
+| TOML ↔ JSON / YAML         | `/toml-converter` | TOML 1.0 compliant        |
+| Base64 Encoder / Decoder   | `/base64`         | UTF-8 safe                |
+| URL & Query String Parser  | `/url-parser`     | WHATWG URL API            |
+| JWT Decoder                | `/jwt-decoder`    | Inspect only (unverified) |
+| Hash & HMAC Generator      | `/hash-generator` | Web Crypto API            |
+| UUID & ULID Generator      | `/uuid-generator` | CSPRNG (RFC 9562)         |
+| JSON → TypeScript & Schema | `/json-to-ts`     | Inferred from sample      |
+| JSON / YAML Diff           | `/data-diff`      | Key-order agnostic        |
+| Regex Tester               | `/regex-tester`   | ReDoS-safe worker         |
 
 No file-count cap. The caps are client-side, sized to browser memory rather than a server quota: 25 MB per file, 100 MB of input per batch, 200 pages per PDF, 50 pages for PDF → JPG, 10 minutes for audio and 30 minutes for video-to-MP3. Decoded data can need several times the input size, which is why the ceilings are conservative.
 

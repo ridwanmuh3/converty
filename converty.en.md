@@ -2,7 +2,7 @@
 
 Dec 13, 2026[View project](https://github.com/ridwanmuh3/converty)
 
-Nineteen file tools running 100% inside the browser: zero server uploads, zero accounts, isolated Web Workers, strict Content Security Policy enforcement, and full offline PWA functionality.
+Thirty-two browser tools (file converters and developer utilities) running 100% inside the browser: zero server uploads, zero accounts, isolated Web Workers, strict Content Security Policy enforcement, and full offline PWA functionality.
 
 **Type**
 : Project
@@ -13,7 +13,7 @@ Nineteen file tools running 100% inside the browser: zero server uploads, zero a
 **Stack**
 : SvelteKit 3 · Svelte 5 · TypeScript · Tailwind CSS 4 · Web Workers · WebCodecs · pdf.js · pdf-lib
 
-> Nineteen file tools running 100% inside the browser: zero server uploads, zero accounts, isolated Web Workers, strict Content Security Policy enforcement, and full offline PWA functionality.
+> Thirty-two browser tools (file converters and developer utilities) running 100% inside the browser: zero server uploads, zero accounts, isolated Web Workers, strict Content Security Policy enforcement, and full offline PWA functionality.
 
 |            |                                                                                                                                      |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
