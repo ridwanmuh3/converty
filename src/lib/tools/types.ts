@@ -1,8 +1,8 @@
 import type { Fidelity } from '#lib/core/types';
 import type { FileKind } from '#lib/core/validate';
 
-export type ToolIcon = 'image' | 'word' | 'excel' | 'pdf' | 'audio';
-export type ToolCategory = 'audio' | 'image' | 'document';
+export type ToolIcon = 'image' | 'word' | 'excel' | 'pdf' | 'audio' | 'code';
+export type ToolCategory = 'audio' | 'image' | 'document' | 'developer';
 
 export type PipelineId =
 	| 'audio'

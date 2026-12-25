@@ -5,6 +5,7 @@ import { extensionOf } from './format';
 import { LIMITS } from './limits';
 import { detectKind, type FileKind } from './validate';
 import { outputChoicesFor, TOOLS, type OutputChoice } from '#lib/tools';
+import type { ToolDef } from '#lib/tools/types';
 
 /** A file the universal entry could not route, with the nearest valid action. */
 export interface DropNotice {
@@ -36,6 +37,9 @@ export const KIND_LABEL: Record<FileKind, string> = {
 	zip: 'Word / Excel documents',
 	ole: 'Legacy Office documents',
 	csv: 'CSV spreadsheets',
+	json: 'JSON files',
+	yaml: 'YAML files',
+	toml: 'TOML files',
 	mp4: 'MP4 videos',
 	mp3: 'MP3 audio',
 	wav: 'WAV audio',
@@ -54,6 +58,45 @@ export function viableChoices(choices: OutputChoice[], fileCount: number): Outpu
 }
 
 const IMAGE_KINDS = new Set<FileKind>(['png', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'heic']);
+
+const makeDevChoice = (
+	slug: string,
+	ext: string,
+	label: string,
+	options: Record<string, string> = {}
+): OutputChoice => ({
+	tool: { slug, icon: 'code', minFiles: 1 } as ToolDef,
+	options,
+	label,
+	ext
+});
+
+function devChoicesFor(kind: FileKind): OutputChoice[] {
+	switch (kind) {
+		case 'json':
+			return [
+				makeDevChoice('json-formatter', 'json-format', 'Formatted JSON'),
+				makeDevChoice('json-yaml', 'yaml', 'YAML', { direction: 'json-to-yaml' }),
+				makeDevChoice('json-csv', 'csv', 'CSV', { direction: 'json-to-csv' }),
+				makeDevChoice('toml-converter', 'toml', 'TOML', { from: 'json', to: 'toml' })
+			];
+		case 'yaml':
+			return [
+				makeDevChoice('yaml-formatter', 'yaml-format', 'Formatted YAML'),
+				makeDevChoice('json-yaml', 'json', 'JSON', { direction: 'yaml-to-json' }),
+				makeDevChoice('toml-converter', 'toml', 'TOML', { from: 'yaml', to: 'toml' })
+			];
+		case 'toml':
+			return [
+				makeDevChoice('toml-converter', 'json', 'JSON', { from: 'toml', to: 'json' }),
+				makeDevChoice('toml-converter', 'yaml', 'YAML', { from: 'toml', to: 'yaml' })
+			];
+		case 'csv':
+			return [makeDevChoice('json-csv', 'json', 'JSON', { direction: 'csv-to-json' })];
+		default:
+			return [];
+	}
+}
 
 /**
  * Inspects dropped files without touching the network or any storage.
@@ -90,7 +133,10 @@ export async function analyzeDrop(files: File[]): Promise<DropAnalysis> {
 			continue;
 		}
 
-		const choices = outputChoicesFor(kind, ext, TOOLS);
+		const baseChoices = outputChoicesFor(kind, ext, TOOLS);
+		const devChoices = devChoicesFor(kind);
+		const seenExt = new Set(baseChoices.map((c) => c.ext));
+		const choices = [...baseChoices, ...devChoices.filter((c) => !seenExt.has(c.ext))];
 		if (choices.length === 0) {
 			notices.push({
 				message: `“${file.name}” is not recognized or not currently supported for local conversion.`,

@@ -15,6 +15,9 @@ export type FileKind =
 	| 'heic'
 	| 'mp4'
 	| 'csv'
+	| 'json'
+	| 'yaml'
+	| 'toml'
 	| 'wav'
 	| 'mp3'
 	| 'unknown';
@@ -67,8 +70,13 @@ export async function detectKind(file: File): Promise<FileKind> {
 			return 'mp4';
 		}
 	}
-	// CSV has no signature; trust the extension only when the file is plain text.
-	if (ext === 'csv' && !bytes.includes(0)) return 'csv';
+	// Plain-text data formats have no magic signature; trust the extension only when free of NUL bytes.
+	if (!bytes.includes(0)) {
+		if (ext === 'csv') return 'csv';
+		if (ext === 'json') return 'json';
+		if (ext === 'yaml' || ext === 'yml') return 'yaml';
+		if (ext === 'toml') return 'toml';
+	}
 
 	return 'unknown';
 }
@@ -86,6 +94,9 @@ const KIND_LABEL: Record<FileKind, string> = {
 	heic: 'HEIC image',
 	mp4: 'MP4/MOV file',
 	csv: 'CSV file',
+	json: 'JSON file',
+	yaml: 'YAML file',
+	toml: 'TOML file',
 	wav: 'WAV audio',
 	mp3: 'MPEG audio',
 	unknown: 'unknown file type'

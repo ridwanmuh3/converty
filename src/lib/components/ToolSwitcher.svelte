@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { tick } from 'svelte';
 	import { TOOLS, type ToolCategory, type ToolDef } from '#lib/tools';
+	import { DEV_TOOLS } from '#lib/dev-tools';
 	import type { IconName } from './icon-names';
 	import Icon from './Icon.svelte';
 
@@ -16,11 +17,12 @@
 		haystack: string;
 	}
 
-	const CATEGORY_ORDER: ToolCategory[] = ['audio', 'image', 'document'];
+	const CATEGORY_ORDER: ToolCategory[] = ['audio', 'image', 'document', 'developer'];
 	const CATEGORY_LABEL: Record<ToolCategory, string> = {
 		audio: 'Audio',
 		image: 'Images',
-		document: 'Documents'
+		document: 'Documents',
+		developer: 'Developer'
 	};
 
 	/**
@@ -35,7 +37,17 @@
 			category: 'document',
 			tagline: 'Reorder, rotate and delete pages, then save one PDF.',
 			haystack: 'pdf editor pages reorder rotate delete duplicate arrange organize thumbnails'
-		}
+		},
+		...DEV_TOOLS.map((tool) => ({
+			slug: tool.slug,
+			name: tool.name,
+			icon: 'code' as IconName,
+			category: 'developer' as ToolCategory,
+			tagline: tool.tagline,
+			haystack: [tool.name, tool.shortName, tool.slug, 'developer', ...tool.searchTerms]
+				.join(' ')
+				.toLowerCase()
+		}))
 	];
 
 	function toEntry(tool: ToolDef): Entry {

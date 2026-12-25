@@ -12,6 +12,7 @@
 	import { LIMITS } from '#lib/core/limits';
 	import { SITE_ORIGIN } from '#lib/core/site';
 	import { popularTools, TOOLS, type ToolCategory, type ToolDef } from '#lib/tools';
+	import { DEV_TOOLS } from '#lib/dev-tools';
 
 	/** The drop zone owns detection; the page only needs to hand it files. */
 	type UniversalDropApi = { handleFiles: (files: File[]) => Promise<void> };
@@ -45,7 +46,13 @@
 				tagline: 'Drag, rotate, duplicate and delete pages, then save one PDF.',
 				icon: 'pdf'
 			}
-		]
+		],
+		developer: DEV_TOOLS.map((tool) => ({
+			slug: tool.slug,
+			name: tool.name,
+			tagline: tool.tagline,
+			icon: 'code'
+		}))
 	};
 
 	const groups: {
@@ -75,6 +82,13 @@
 			blurb: 'Word, Excel and PDF',
 			tools: TOOLS.filter((tool) => tool.category === 'document'),
 			extra: extraPages.document
+		},
+		{
+			id: 'developer',
+			label: 'Developer',
+			blurb: 'JSON, YAML, CSV and TOML',
+			tools: [],
+			extra: extraPages.developer
 		}
 	];
 
@@ -302,7 +316,10 @@
 											>
 												<Icon name={page.icon} size={21} />
 											</span>
-											<FidelityBadge fidelity="good" label="Pages copied" />
+											<FidelityBadge
+												fidelity="good"
+												label={page.icon === 'code' ? 'Local text' : 'Pages copied'}
+											/>
 										</div>
 
 										<div>
