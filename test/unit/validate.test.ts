@@ -72,6 +72,19 @@ describe('detectKind', () => {
 		const binary = bytes(0, 1, 2, 3, 0);
 		expect(await detectKind(file('data.csv', binary))).toBe('unknown');
 	});
+
+	it('trusts json, yaml and toml extensions only for plain text', async () => {
+		const enc = new TextEncoder();
+		expect(await detectKind(file('cfg.json', enc.encode('{"a":1}')))).toBe('json');
+		expect(await detectKind(file('cfg.yaml', enc.encode('a: 1\n')))).toBe('yaml');
+		expect(await detectKind(file('cfg.yml', enc.encode('a: 1\n')))).toBe('yaml');
+		expect(await detectKind(file('cfg.toml', enc.encode('a = 1\n')))).toBe('toml');
+
+		const binary = bytes(0, 1, 2, 3, 0);
+		expect(await detectKind(file('cfg.json', binary))).toBe('unknown');
+		expect(await detectKind(file('cfg.yaml', binary))).toBe('unknown');
+		expect(await detectKind(file('cfg.toml', binary))).toBe('unknown');
+	});
 });
 
 describe('validateForTool', () => {

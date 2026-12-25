@@ -409,6 +409,51 @@ for (const slug of [
 	await page.close();
 }
 
+// Developer data workbench on mobile (light + dark AA contrast, 44px targets, no overflow).
+for (const slug of ['json-formatter', 'json-yaml']) {
+	const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+	await page.goto(`${BASE}/${slug}/`, { waitUntil: 'networkidle' });
+	const state = await page.evaluate(() => {
+		const buttons = [...document.querySelectorAll('main button')]
+			.map((element) => {
+				const rect = element.getBoundingClientRect();
+				return {
+					height: Math.round(rect.height),
+					width: Math.round(rect.width),
+					text: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim()
+				};
+			})
+			.filter((button) => button.width > 0 && button.height > 0);
+		return {
+			overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			buttons,
+			uploadClaim: document.body.innerText.includes('Nothing is uploaded')
+		};
+	});
+	check(`dev/${slug}/mobile: no horizontal overflow`, state.overflow <= 1, `${state.overflow}px`);
+	check(`dev/${slug}/mobile: states upload guarantee`, state.uploadClaim);
+	check(
+		`dev/${slug}/mobile: all main buttons ≥ 44px`,
+		state.buttons.every((b) => b.height >= 44),
+		JSON.stringify(state.buttons.filter((b) => b.height < 44))
+	);
+	const lightIssues = await contrastIssues(page, 'main, footer, header');
+	check(
+		`dev/${slug}/mobile: light mode meets AA contrast`,
+		lightIssues.length === 0,
+		lightIssues.slice(0, 6).join(' | ')
+	);
+	await page.getByRole('button', { name: /Switch to dark mode/ }).click();
+	await page.waitForTimeout(400);
+	const darkIssues = await contrastIssues(page, 'main, footer, header');
+	check(
+		`dev/${slug}/mobile: dark mode meets AA contrast`,
+		darkIssues.length === 0,
+		darkIssues.slice(0, 6).join(' | ')
+	);
+	await page.close();
+}
+
 // ---------- Lighthouse-style page performance & SEO ----------
 const SITE_ORIGIN = 'https://ridwanmuh3.github.io';
 const BASE_DIR = (process.env.BASE_PATH ?? '/converty').replace(/\/+$/, '');
@@ -432,7 +477,12 @@ const SEO_PATHS = [
 	'compress-image/',
 	'mp3-converter/',
 	'mp4-to-mp3/',
-	'video-to-mp3/'
+	'video-to-mp3/',
+	'json-formatter/',
+	'yaml-formatter/',
+	'json-yaml/',
+	'json-csv/',
+	'toml-converter/'
 ];
 const seenTitles = new Map();
 const seenDescriptions = new Map();
@@ -585,6 +635,7 @@ async function vitalsCheck(name, suffix) {
 
 await vitalsCheck('home', '/');
 await vitalsCheck('pdf-to-word', '/pdf-to-word/');
+await vitalsCheck('json-yaml', '/json-yaml/');
 
 await browser.close();
 server.close();

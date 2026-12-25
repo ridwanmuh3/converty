@@ -2041,7 +2041,7 @@ const runOn = (pages, index, snippet) =>
 	);
 	check(
 		'switcher: groups tools by category',
-		groupLabels.join(',') === 'Audio,Images,Documents',
+		groupLabels.join(',') === 'Audio,Images,Documents,Developer',
 		groupLabels.join(',')
 	);
 	check(
@@ -2342,6 +2342,76 @@ const runOn = (pages, index, snippet) =>
 			.catch(() => false)
 	);
 	await context.setOffline(false);
+}
+
+/* ---------- Developer data tools (JSON, YAML, CSV, TOML) ---------- */
+{
+	// UniversalDrop routes sample.yaml to OutputChooser -> /json-yaml with preselected direction.
+	await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+	await page.setInputFiles('input[type=file]', join(FIXTURES, 'sample.yaml'));
+	await page.getByRole('dialog').waitFor({ timeout: 15_000 });
+	check(
+		'universal: sample.yaml offers JSON and TOML',
+		(await page.getByRole('button', { name: /Convert to JSON/ }).count()) === 1 &&
+			(await page.getByRole('button', { name: /Convert to TOML/ }).count()) === 1
+	);
+	await page.getByRole('button', { name: /Convert to JSON/ }).click();
+	await page.waitForURL((url) => url.pathname.includes('/json-yaml'), { timeout: 15_000 });
+	await page.waitForFunction(
+		() => (document.querySelector('#dev-output-editor')?.value ?? '').includes('"service"'),
+		{ timeout: 15_000 }
+	);
+	check('dev/json-yaml: handoff converts YAML to JSON', true);
+
+	// Syntax error highlights line & column on json-formatter.
+	await page.goto(`${BASE}/json-formatter`, { waitUntil: 'networkidle' });
+	await page.fill('#dev-input-editor', '{\n  "a": 1,\n  "b": bad\n}');
+	await page.getByRole('button', { name: 'Format JSON' }).click();
+	await page.locator('#dev-error-banner').waitFor({ timeout: 10_000 });
+	const bannerText = await page.locator('#dev-error-banner').innerText();
+	check(
+		'dev/json-formatter: syntax error reports line 3',
+		/line 3/i.test(bannerText),
+		bannerText.slice(0, 80)
+	);
+
+	// 500 KB JSON runs in the dev-data worker without fallback.
+	const fallbacksBefore = await page.evaluate(() => window.__workerFallbacks ?? 0);
+	const largeJson = await readFile(join(FIXTURES, 'large.json'), 'utf8');
+	await page.fill('#dev-input-editor', largeJson);
+	await page.getByRole('button', { name: 'Format JSON' }).click();
+	await page.getByText('Processed in worker').waitFor({ timeout: 15_000 });
+	const fallbacksAfter = await page.evaluate(() => window.__workerFallbacks ?? 0);
+	check(
+		'dev/json-formatter: 500 KB payload runs in worker without fallback',
+		fallbacksAfter === fallbacksBefore,
+		`${fallbacksBefore} -> ${fallbacksAfter}`
+	);
+
+	// Privacy: localStorage stores options only, never pasted payload text.
+	const storageKeys = await page.evaluate(() =>
+		Object.entries(localStorage).map(([k, v]) => `${k}=${v}`)
+	);
+	check(
+		'dev/privacy: localStorage contains no pasted payload',
+		storageKeys.every((entry) => !entry.includes('record-1'))
+	);
+
+	// Quick smoke visit on the remaining dev routes.
+	for (const [slug, action] of [
+		['yaml-formatter', 'Format YAML'],
+		['json-csv', 'Convert'],
+		['toml-converter', 'Convert']
+	]) {
+		await page.goto(`${BASE}/${slug}`, { waitUntil: 'networkidle' });
+		await page.getByRole('button', { name: 'Sample' }).click();
+		await page.getByRole('button', { name: action }).click();
+		await page.waitForFunction(
+			() => (document.querySelector('#dev-output-editor')?.value ?? '').length > 10,
+			{ timeout: 15_000 }
+		);
+		check(`dev/${slug}: sample converts locally`, true);
+	}
 }
 
 check(

@@ -746,4 +746,38 @@ function solidPng(width, height, [red, green, blue]) {
 	await writeFile(join(out, 'tone-96k.wav'), data);
 }
 
+/* ---------- Developer data fixtures (JSON, YAML, TOML, large JSON) ---------- */
+{
+	await writeFile(
+		join(out, 'sample.json'),
+		JSON.stringify(
+			{
+				service: 'converty',
+				version: 5,
+				privacy: { uploads: false, offline: true },
+				formats: ['json', 'yaml', 'csv', 'toml']
+			},
+			null,
+			2
+		)
+	);
+	await writeFile(
+		join(out, 'sample.yaml'),
+		`service: converty\nversion: 5\nprivacy:\n  uploads: false\n  offline: true\nformats:\n  - json\n  - yaml\n  - csv\n  - toml\n`
+	);
+	await writeFile(
+		join(out, 'sample.toml'),
+		`[service]\nname = "converty"\nversion = 5\n\n[privacy]\nuploads = false\noffline = true\n`
+	);
+	// ~500 KB JSON payload to exercise the dev-data worker threshold (>= 100 KB).
+	const items = Array.from({ length: 4500 }, (_, i) => ({
+		id: i + 1,
+		name: `record-${i + 1}`,
+		active: i % 2 === 0,
+		score: (i * 13) % 100,
+		tags: ['alpha', 'beta', 'gamma']
+	}));
+	await writeFile(join(out, 'large.json'), JSON.stringify({ items }));
+}
+
 console.log('fixtures written to', out);
