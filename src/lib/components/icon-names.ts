@@ -22,4 +22,7 @@ export type IconName =
 	| 'spark'
 	| 'file'
 	| 'trash'
-	| 'grid';
+	| 'grid'
+	| 'code'
+	| 'copy'
+	| 'swap';
