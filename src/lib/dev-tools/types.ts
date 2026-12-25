@@ -9,7 +9,9 @@ export type DevToolSlug =
 	| 'toml-converter'
 	| 'base64'
 	| 'url-parser'
-	| 'jwt-decoder';
+	| 'jwt-decoder'
+	| 'hash-generator'
+	| 'uuid-generator';
 
 export type DevFormat = 'json' | 'yaml' | 'csv' | 'toml';
 

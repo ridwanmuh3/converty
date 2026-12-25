@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { transformBase64 } from '#lib/dev-tools/transforms/base64';
+import { transformHashGenerator } from '#lib/dev-tools/transforms/hash';
 import { transformJwtDecoder } from '#lib/dev-tools/transforms/jwt';
 import { transformUrlParser } from '#lib/dev-tools/transforms/url';
+import { transformUuidGenerator } from '#lib/dev-tools/transforms/uuid';
 
 describe('base64 transform', () => {
 	it('round-trips UTF-8 text including emoji', () => {
@@ -68,5 +70,49 @@ describe('jwt decoder transform', () => {
 		const res = transformJwtDecoder('abc.def', {});
 		expect(res.ok).toBe(false);
 		expect(res.error?.message).toMatch(/3 dot-separated/i);
+	});
+});
+
+describe('hash and hmac transform', () => {
+	it('computes known SHA-256 digest', async () => {
+		const res = await transformHashGenerator('abc', {
+			algorithm: 'SHA-256',
+			mode: 'digest',
+			encoding: 'hex'
+		});
+		expect(res.ok).toBe(true);
+		expect(res.output).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+	});
+
+	it('computes HMAC-SHA256 using line 1 as key', async () => {
+		const res = await transformHashGenerator('secret\nhello', {
+			algorithm: 'SHA-256',
+			mode: 'hmac',
+			encoding: 'hex'
+		});
+		expect(res.ok).toBe(true);
+		expect(res.output).toMatch(/^[0-9a-f]{64}$/);
+	});
+});
+
+describe('uuid and ulid generator', () => {
+	it('generates valid UUID v4, v7 and ULID batches', () => {
+		const v4 = transformUuidGenerator('3', { type: 'v4' });
+		expect(v4.ok).toBe(true);
+		const v4Lines = v4.output.split('\n');
+		expect(v4Lines).toHaveLength(3);
+		for (const id of v4Lines) {
+			expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+		}
+
+		const v7 = transformUuidGenerator('2', { type: 'v7' });
+		for (const id of v7.output.split('\n')) {
+			expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+		}
+
+		const ulid = transformUuidGenerator('2', { type: 'ulid', case: 'upper' });
+		for (const id of ulid.output.split('\n')) {
+			expect(id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+		}
 	});
 });

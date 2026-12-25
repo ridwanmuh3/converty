@@ -1,11 +1,13 @@
 import type { DevTransformInput, DevTransformResult } from '../types';
 import { transformBase64 } from './base64';
 import { transformJsonCsv } from './csv';
+import { transformHashGenerator } from './hash';
 import { transformJson } from './json';
 import { transformJwtDecoder } from './jwt';
 import { MAX_TEXT_BYTES, utf8Bytes } from './shared';
 import { transformTomlConverter } from './toml';
 import { transformUrlParser } from './url';
+import { transformUuidGenerator } from './uuid';
 import { transformJsonYaml, transformYamlFormat } from './yaml';
 
 export async function runDevTransform(request: DevTransformInput): Promise<DevTransformResult> {
@@ -39,6 +41,10 @@ export async function runDevTransform(request: DevTransformInput): Promise<DevTr
 			return transformUrlParser(request.input, request.options);
 		case 'jwt-decoder':
 			return transformJwtDecoder(request.input, request.options);
+		case 'hash-generator':
+			return transformHashGenerator(request.input, request.options);
+		case 'uuid-generator':
+			return transformUuidGenerator(request.input, request.options);
 	}
 }
 
