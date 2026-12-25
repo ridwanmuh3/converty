@@ -1,8 +1,11 @@
 import type { DevTransformInput, DevTransformResult } from '../types';
+import { transformBase64 } from './base64';
 import { transformJsonCsv } from './csv';
 import { transformJson } from './json';
+import { transformJwtDecoder } from './jwt';
 import { MAX_TEXT_BYTES, utf8Bytes } from './shared';
 import { transformTomlConverter } from './toml';
+import { transformUrlParser } from './url';
 import { transformJsonYaml, transformYamlFormat } from './yaml';
 
 export async function runDevTransform(request: DevTransformInput): Promise<DevTransformResult> {
@@ -30,6 +33,12 @@ export async function runDevTransform(request: DevTransformInput): Promise<DevTr
 			return transformJsonCsv(request.input, request.options);
 		case 'toml-converter':
 			return transformTomlConverter(request.input, request.options);
+		case 'base64':
+			return transformBase64(request.input, request.options);
+		case 'url-parser':
+			return transformUrlParser(request.input, request.options);
+		case 'jwt-decoder':
+			return transformJwtDecoder(request.input, request.options);
 	}
 }
 

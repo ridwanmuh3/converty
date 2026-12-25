@@ -2,7 +2,14 @@ import type { Fidelity } from '#lib/core/types';
 import type { ToolOption } from '#lib/tools/types';
 
 export type DevToolSlug =
-	'json-formatter' | 'yaml-formatter' | 'json-yaml' | 'json-csv' | 'toml-converter';
+	| 'json-formatter'
+	| 'yaml-formatter'
+	| 'json-yaml'
+	| 'json-csv'
+	| 'toml-converter'
+	| 'base64'
+	| 'url-parser'
+	| 'jwt-decoder';
 
 export type DevFormat = 'json' | 'yaml' | 'csv' | 'toml';
 

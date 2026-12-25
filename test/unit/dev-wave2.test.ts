@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { transformBase64 } from '#lib/dev-tools/transforms/base64';
+import { transformJwtDecoder } from '#lib/dev-tools/transforms/jwt';
+import { transformUrlParser } from '#lib/dev-tools/transforms/url';
+
+describe('base64 transform', () => {
+	it('round-trips UTF-8 text including emoji', () => {
+		const original = 'Halo dunia! 🔐';
+		const encoded = transformBase64(original, { direction: 'encode' });
+		expect(encoded.ok).toBe(true);
+
+		const decoded = transformBase64(encoded.output, { direction: 'decode' });
+		expect(decoded.ok).toBe(true);
+		expect(decoded.output).toBe(original);
+	});
+
+	it('supports URL-safe alphabet and data URLs', () => {
+		const encoded = transformBase64('a?b>c~d', { direction: 'encode', urlSafe: 'on' });
+		expect(encoded.ok).toBe(true);
+		expect(encoded.output).not.toMatch(/[+/=]/);
+
+		const dataUrl = transformBase64('hi', { direction: 'encode', dataUrl: 'on' });
+		expect(dataUrl.output).toBe('data:text/plain;base64,aGk=');
+
+		const back = transformBase64(dataUrl.output, { direction: 'decode' });
+		expect(back.ok).toBe(true);
+		expect(back.output).toBe('hi');
+	});
+});
+
+describe('url parser transform', () => {
+	it('parses URLs with repeated query parameters', () => {
+		const res = transformUrlParser('https://example.com/s?tag=a&tag=b&page=2#top', {
+			mode: 'parse'
+		});
+		expect(res.ok).toBe(true);
+		const data = JSON.parse(res.output);
+		expect(data.pathname).toBe('/s');
+		expect(data.params).toEqual({ tag: ['a', 'b'], page: '2' });
+	});
+
+	it('builds query strings from JSON and handles encode/decode', () => {
+		const built = transformUrlParser('{"q":"hello world","tag":["x","y"]}', { mode: 'build' });
+		expect(built.ok).toBe(true);
+		expect(built.output).toBe('q=hello+world&tag=x&tag=y');
+
+		const enc = transformUrlParser('a b&c=1', { mode: 'encode' });
+		expect(enc.output).toBe('a%20b%26c%3D1');
+		const dec = transformUrlParser(enc.output, { mode: 'decode' });
+		expect(dec.output).toBe('a b&c=1');
+	});
+});
+
+describe('jwt decoder transform', () => {
+	it('decodes header, payload and timestamps with unverified notice', () => {
+		const token =
+			'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFkYSIsImlhdCI6MTczNTExMjQwMCwiZXhwIjoxOTAwMDAwMDAwfQ.sig';
+		const res = transformJwtDecoder(token, { indent: '2' });
+		expect(res.ok).toBe(true);
+		const parsed = JSON.parse(res.output);
+		expect(parsed.header).toEqual({ alg: 'HS256', typ: 'JWT' });
+		expect(parsed.payload.name).toBe('Ada');
+		expect(parsed.timestamps.iat).toBe('2024-12-25T07:40:00.000Z');
+		expect(res.notices.some((n) => /NOT verified/i.test(n))).toBe(true);
+	});
+
+	it('rejects tokens that do not have 3 segments', () => {
+		const res = transformJwtDecoder('abc.def', {});
+		expect(res.ok).toBe(false);
+		expect(res.error?.message).toMatch(/3 dot-separated/i);
+	});
+});

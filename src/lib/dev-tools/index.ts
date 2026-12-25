@@ -1,8 +1,11 @@
 import { TOOLS } from '#lib/tools';
+import base64Tool from './defs/base64';
 import jsonCsv from './defs/json-csv';
 import jsonFormatter from './defs/json-formatter';
 import jsonYaml from './defs/json-yaml';
+import jwtDecoder from './defs/jwt-decoder';
 import tomlConverter from './defs/toml-converter';
+import urlParser from './defs/url-parser';
 import yamlFormatter from './defs/yaml-formatter';
 import type { DevToolDef } from './types';
 
@@ -11,7 +14,10 @@ export const DEV_TOOLS: DevToolDef[] = [
 	yamlFormatter,
 	jsonYaml,
 	jsonCsv,
-	tomlConverter
+	tomlConverter,
+	base64Tool,
+	urlParser,
+	jwtDecoder
 ];
 
 export function validateDevManifest(tools: DevToolDef[]): void {
